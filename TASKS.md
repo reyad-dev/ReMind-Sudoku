@@ -11,7 +11,7 @@ Relevant docs: 03,12,17.
   - Depends: —.
   - Acceptance: Actual preflight outputs recorded, no destructive action.
 
-- [ ] **M0-02** — Select compatible stable AGP/Gradle/Kotlin/KSP/Compose/JDK and target/min SDK; ADR and version catalog
+- [x] **M0-02** — Select compatible stable AGP/Gradle/Kotlin/KSP/Compose/JDK and target/min SDK; ADR and version catalog
   - Depends: M0-01.
   - Acceptance: Official compatibility checked, pinned versions, no alpha or ranges.
 

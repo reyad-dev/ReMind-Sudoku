@@ -9,8 +9,8 @@
 | Languages | Device locale if Arabic, otherwise English; explicit switch | Proposed; both required |
 | Network | No INTERNET in merged release manifest, no cloud | Baseline |
 | Business model | Free, no ads, no subscription, no IAP | Baseline from prior scope; revisit only explicitly |
-| Min SDK | 26 (Android 8) proposed | Validate compatibility and device reach |
-| Target SDK | At least API 36 at planning date; recheck Play at release | Verify official current rule/toolchain |
+| Min SDK | 26 (Android 8) | Verified against selected libraries, ADR-004 |
+| Target SDK | API 37 (compile SDK 37.0) | ADR-004; Play currently requires 36+; recheck at release |
 | Difficulty | 8 named classic bands; Giant is a board format | Custom scale, not exact competitor internal scale |
 | Error limit | Classic default 3; customizable 1/3/5/unlimited | Proposed |
 | Progress | Local profile, no medical/IQ scoring | Required |
