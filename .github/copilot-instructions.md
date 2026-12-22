@@ -1,0 +1,2 @@
+# Copilot repository instructions
+Read root AGENTS.md, START_HERE.md, TASKS.md and PROGRESS.md before modifying code. Follow the domain specs in docs and relevant custom SKILL.md. Kotlin Android only; no web substitution, no server, no internet permission, no ads, Light default with Dark/System option, bilingual Arabic/English. Implement earliest unchecked task, run real tests, record actual results and blockers; do not claim completion from generated code alone. Preserve user edits. Ask before publishing or destructive actions. Never commit secrets or signing keys.

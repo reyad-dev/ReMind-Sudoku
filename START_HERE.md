@@ -1,0 +1,13 @@
+# Copy this entire prompt into your VS Code coding agent
+
+Act as a senior Android/Kotlin engineer, game-engine developer, UI/UX designer and QA lead. Build ReMind, a native Android offline cognitive-puzzle platform, inside the currently opened workspace. This is an implementation request, not a request to generate another plan.
+
+Read `AGENTS.md`, `README.md`, `TASKS.md`, `PROGRESS.md`, and `docs/00_DECISIONS.md` through `docs/18_AGENT_WORKFLOWS.md`. Load the relevant project skills from `.agents/skills/` manually if your client does not discover them. Treat TASKS as the execution queue; all initially unchecked tasks are unimplemented. Inspect existing files before changes; do not overwrite unrelated work.
+
+Start at M0. Inspect git, Java, Android SDK and emulator/ADB availability using the terminal. Choose a verified compatible stable toolchain from Android official docs, pin versions, create real Gradle wrapper and Android project, build a runnable debug APK and establish tests. Never invent wrapper files or pretend commands ran. If SDK missing, give exact installation step and continue with safe local work if possible. No web app, WebView, PWA, React Native or Flutter substitution. Android only, Kotlin + Jetpack Compose Material 3.
+
+Light mode must be explicitly default on clean install even on a dark-system device. Provide persistent Light/Dark/System choices. Original minimalist premium UI; local icons; bilingual Arabic/English, RTL support, Sudoku board coordinate order fixed LTR. No ads, cloud account, API key, internet permission, paid service or telemetry. All puzzles locally generated or independently curated with proven rights. Do not copy competitor assets, code, puzzle database or proprietary algorithm.
+
+Implement M0, verify its gate, then proceed in dependency order through M1; continue to subsequent gates while tools/time allow. At each task: read its acceptance criterion, implement real code, run relevant tests, record commands and actual results in PROGRESS, check only verified task boxes, and commit coherent changes only if repository exists and user allows commits. Preserve docs and all previous verified features. If blocked, record exact blocker, never mark done; do not substitute placeholder UI, fake data, random difficulty, canned AI hints or fake IQ claims.
+
+Ask only for decisions that block execution (e.g. unavailable local SDK access or final package ID before public release). Use provisional defaults for other details. At end, state current milestone, files changed, actual commands/results, APK path if produced, unresolved blockers, and next task ID. Speak to Mohamed in Egyptian Arabic, but write source code and identifiers in English. Begin now by inspecting the workspace and executing M0.

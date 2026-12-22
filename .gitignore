@@ -1,0 +1,27 @@
+# Gradle / build
+.gradle/
+.kotlin/
+build/
+captures/
+.externalNativeBuild/
+.cxx/
+
+# Machine-specific
+local.properties
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Secrets and signing
+*.jks
+*.keystore
+keystore.properties
+.env*
+
+# Artifacts
+*.apk
+*.aab
+*.hprof
+*.log
