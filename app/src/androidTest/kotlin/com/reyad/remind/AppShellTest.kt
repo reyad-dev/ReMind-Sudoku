@@ -1,0 +1,57 @@
+package com.reyad.remind
+
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelected
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class AppShellTest {
+    @get:Rule
+    val compose = createAndroidComposeRule<MainActivity>()
+
+    private fun hasRole(role: Role) = SemanticsMatcher.expectValue(SemanticsProperties.Role, role)
+    private fun text(id: Int) = compose.activity.getString(id)
+    private fun tab(id: Int) = compose.onNode(hasRole(Role.Tab) and hasText(text(id)))
+    private fun option(id: Int) = compose.onNode(hasRole(Role.RadioButton) and hasText(text(id)))
+
+    /** The selection follows the persisted value, and Compose idling does not track that disk write. */
+    private fun awaitSelected(id: Int) {
+        compose.waitUntil(timeoutMillis = 5_000) {
+            compose.onAllNodes(hasRole(Role.RadioButton) and hasText(text(id)) and isSelected())
+                .fetchSemanticsNodes().size == 1
+        }
+    }
+
+    @Test
+    fun everyTabOpensItsScreen() {
+        compose.onNodeWithText(text(R.string.app_tagline)).assertIsDisplayed()
+        tab(R.string.nav_settings).performClick()
+        compose.onNodeWithText(text(R.string.settings_appearance)).assertIsDisplayed()
+        tab(R.string.nav_play).performClick()
+        compose.onNodeWithText(text(R.string.app_tagline)).assertIsDisplayed()
+    }
+
+    @Test
+    fun themeChoiceSurvivesActivityRecreation() {
+        tab(R.string.nav_settings).performClick()
+        try {
+            option(R.string.theme_dark).performClick()
+            awaitSelected(R.string.theme_dark)
+            compose.activityRule.scenario.recreate()
+            awaitSelected(R.string.theme_dark)
+        } finally {
+            option(R.string.theme_light).performClick()
+            awaitSelected(R.string.theme_light)
+        }
+    }
+}

@@ -119,8 +119,8 @@ An optional training plan will suggest 15, 30 or 60 minute sessions and adjust t
 
 | Milestone | Contents | Status |
 |---|---|---|
-| M0 | Project setup and first app shell | **In progress** |
-| M1 | Classic 9×9 Sudoku, Fast to Expert | Planned |
+| M0 | Project setup and first app shell | Done |
+| M1 | Classic 9×9 Sudoku, Fast to Expert | **In progress** |
 | M2 | Higher levels, 16×16, daily challenge, statistics, backup | Planned |
 | M3 | Academy and Sudoku variants | Planned |
 | M4 | First six brain games | Planned |

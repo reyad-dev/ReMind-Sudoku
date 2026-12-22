@@ -15,46 +15,46 @@ Relevant docs: 03,12,17.
   - Depends: M0-01.
   - Acceptance: Official compatibility checked, pinned versions, no alpha or ranges.
 
-- [ ] **M0-03** — Create real Android scaffold and Gradle wrapper; keep docs, ignore machine paths/secrets
+- [x] **M0-03** — Create real Android scaffold and Gradle wrapper; keep docs, ignore machine paths/secrets
   - Depends: M0-02.
   - Acceptance: Wrapper runs --version and projects; real files present.
 
-- [ ] **M0-04** — Create model/game-api, pure sudoku JVM and design-system modules; configure app
+- [x] **M0-04** — Create model/game-api, pure sudoku JVM and design-system modules; configure app
   - Depends: M0-03.
   - Acceptance: Dependency graph compiles; pure engine has no Android imports.
 
-- [ ] **M0-05** — Implement app DI, single Activity, nav shell, theme tokens with persisted default Light
+- [x] **M0-05** — Implement app DI, single Activity, nav shell, theme tokens with persisted default Light
   - Depends: M0-04.
   - Acceptance: Launchable app; system dark first-run test passes; no dead links.
 
-- [ ] **M0-06** — Set up JVM tests, Compose test dependency, lint, GitHub Actions smoke workflow
+- [x] **M0-06** — Set up JVM tests, Compose test dependency, lint, GitHub Actions smoke workflow
   - Depends: M0-04.
   - Acceptance: Local tests/lint/assembleDebug pass; workflow uses pinned toolchain.
 
-- [ ] **M0-07** — Build installable debug APK and run emulator/device launch
+- [x] **M0-07** — Build installable debug APK and run emulator/device launch
   - Depends: M0-05,M0-06.
   - Acceptance: APK path verified, app opens, actual device/API and log recorded; if no device block gate.
 
 ## M1 — Classic Sudoku core
 Relevant docs: 02,04,08,09,10,11,17.
 
-- [ ] **M1-01** — Implement immutable BoardSpec, classic regions, masks, givens and constraint validation
+- [x] **M1-01** — Implement immutable BoardSpec, classic regions, masks, givens and constraint validation
   - Depends: M0-07.
   - Acceptance: Unit fixtures reject wrong size, out-of-range and duplicate givens.
 
-- [ ] **M1-02** — Build MRV exact solver with count cap, cancellation, timeout, seeded tie rules
+- [x] **M1-02** — Build MRV exact solver with count cap, cancellation, timeout, seeded tie rules
   - Depends: M1-01.
   - Acceptance: Known unique/multiple/invalid/unsat fixtures, independent reference check; timeout Indeterminate.
 
-- [ ] **M1-03** — Implement deterministic full board generator and clue removal
+- [x] **M1-03** — Implement deterministic full board generator and clue removal
   - Depends: M1-02.
   - Acceptance: Golden seed, unique after every accepted removal, no main-thread work.
 
-- [ ] **M1-04** — Implement logical step proof model and naked/hidden single
+- [x] **M1-04** — Implement logical step proof model and naked/hidden single
   - Depends: M1-01.
   - Acceptance: Positive and negative fixtures, legal candidate masks, trace replay.
 
-- [ ] **M1-05** — Implement locked candidates and naked/hidden pairs
+- [x] **M1-05** — Implement locked candidates and naked/hidden pairs
   - Depends: M1-04.
   - Acceptance: Exact elimination fixture, negative fixture and independent soundness.
 

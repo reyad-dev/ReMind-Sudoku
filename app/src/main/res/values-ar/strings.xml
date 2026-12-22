@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">ريمايند</string>
+    <string name="app_tagline">تحدٍّ جديد لعقلك</string>
+    <string name="home_no_puzzles_yet">هذه نسخة مبكرة لا تتضمن ألغازًا بعد.</string>
+    <string name="nav_play">العب</string>
+    <string name="nav_settings">الإعدادات</string>
+    <string name="settings_title">الإعدادات</string>
+    <string name="settings_appearance">المظهر</string>
+    <string name="settings_save_error">تعذّر حفظ اختيارك. حاول مرة أخرى.</string>
+    <string name="theme_light">فاتح</string>
+    <string name="theme_dark">داكن</string>
+    <string name="theme_system">حسب الجهاز</string>
+</resources>
