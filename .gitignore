@@ -17,6 +17,7 @@ Thumbs.db
 # Secrets and signing
 *.jks
 *.keystore
+*.p12
 keystore.properties
 .env*
 

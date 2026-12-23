@@ -404,6 +404,8 @@ Relevant docs: 11,13,14.
   - Depends: M7-01.
   - Acceptance: No internet/ad SDK/secrets; actual data behavior documented.
 
+> Owner decision 2026-12-23 (ADR-007): ReMind ships as a signed APK on GitHub, not on Google Play. M7-03 to M7-05 stay open only in case that changes.
+
 - [ ] **M7-03** — Confirm final brand/package ID, Play requirements, target API, store listing and testing eligibility
   - Depends: M7-02.
   - Acceptance: Owner decision and official recheck; no unsupported claims.

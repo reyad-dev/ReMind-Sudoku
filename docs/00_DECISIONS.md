@@ -3,7 +3,7 @@
 |---|---|---|
 | Platform | Native Android only; Kotlin Compose | Baseline |
 | App name | ReMind (Arabic: ريمايند) | Owner decision 2026-12-22, ADR-003; store/trademark availability unverified |
-| Package ID | `com.reyad.remind` | Provisional; confirm ownership before Play release |
+| Package ID | `com.reyad.remind` | Used by the public GitHub release 0.1.0, so it must not change (ADR-007) |
 | Themes | Light on first run; Light/Dark/System in settings | Confirmed user requirement |
 | Design | Petrol/saffron cell identity; Tajawal (OFL, bundled) for Arabic and Latin | Accepted by owner 2026-12-23, ADR-005 and ADR-006 |
 | Languages | Arabic on first run; Arabic/English/Device in settings | Owner asked for Arabic 2026-12-23, ADR-006 |
