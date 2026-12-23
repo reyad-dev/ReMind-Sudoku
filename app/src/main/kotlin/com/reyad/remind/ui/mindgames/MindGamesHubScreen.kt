@@ -1,5 +1,6 @@
 package com.reyad.remind.ui.mindgames
 
+import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -7,25 +8,26 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
 import com.reyad.remind.R
 import com.reyad.remind.core.designsystem.Spacing
+import com.reyad.remind.ui.GameCells
+import com.reyad.remind.ui.GameGlyph
 
 enum class MiniGameCategory(@param:StringRes val titleRes: Int) {
     LOGIC(R.string.games_cat_logic),
@@ -71,34 +73,43 @@ enum class MiniGameId(
 }
 
 @Composable
-fun MindGamesHubScreen() {
-    var activeGameName by rememberSaveable { mutableStateOf<String?>(null) }
-    val activeGame = activeGameName?.let { name -> MiniGameId.entries.firstOrNull { it.name == name } }
-
+fun MindGamesHubScreen(activeGame: MiniGameId?, onSelectGame: (MiniGameId?) -> Unit) {
     if (activeGame == null) {
-        MindGamesLibrary(onSelect = { activeGameName = it.name })
+        MindGamesLibrary(onSelect = onSelectGame)
     } else {
+        BackHandler { onSelectGame(null) }
+        // A new game starts at the top, not at the library's scroll position.
+        val scroll = key(activeGame) { rememberScrollState() }
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(Spacing.md),
+                .verticalScroll(scroll)
+                .padding(Spacing.lg),
             verticalArrangement = Arrangement.spacedBy(Spacing.md),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                IconButton(onClick = { onSelectGame(null) }) {
+                    Icon(
+                        painterResource(R.drawable.ic_back),
+                        contentDescription = stringResource(R.string.games_back_to_library),
+                    )
+                }
                 Text(
                     stringResource(activeGame.titleRes),
                     style = MaterialTheme.typography.headlineSmall,
-                    modifier = Modifier.semantics { heading() },
+                    modifier = Modifier.weight(1f).semantics { heading() },
                 )
-                TextButton(onClick = { activeGameName = null }) {
-                    Text(stringResource(R.string.games_back_to_library))
-                }
+                GameGlyph(activeGame, Modifier.size(40.dp))
             }
+            Text(
+                stringResource(activeGame.descRes),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
 
             when (activeGame) {
                 MiniGameId.CODE_BREAKER -> CodeBreakerMiniScreen()
@@ -143,7 +154,7 @@ private fun MindGamesLibrary(onSelect: (MiniGameId) -> Unit) {
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(Spacing.lg),
-        verticalArrangement = Arrangement.spacedBy(Spacing.md),
+        verticalArrangement = Arrangement.spacedBy(Spacing.xl),
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
             Text(
@@ -159,45 +170,13 @@ private fun MindGamesLibrary(onSelect: (MiniGameId) -> Unit) {
         }
 
         MiniGameCategory.entries.forEach { category ->
-            CategorySection(
-                title = stringResource(category.titleRes),
-                games = MiniGameId.entries.filter { it.category == category },
-                onSelect = onSelect,
-            )
-        }
-    }
-}
-
-@Composable
-private fun CategorySection(
-    title: String,
-    games: List<MiniGameId>,
-    onSelect: (MiniGameId) -> Unit,
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-        Text(
-            title,
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.semantics { heading() },
-        )
-        games.forEach { game ->
-            Card(
-                onClick = { onSelect(game) },
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-            ) {
-                Column(
-                    modifier = Modifier.padding(Spacing.md),
-                    verticalArrangement = Arrangement.spacedBy(Spacing.xs),
-                ) {
-                    Text(stringResource(game.titleRes), style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        stringResource(game.descRes),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+                Text(
+                    stringResource(category.titleRes),
+                    style = MaterialTheme.typography.titleLarge,
+                    modifier = Modifier.semantics { heading() },
+                )
+                GameCells(MiniGameId.entries.filter { it.category == category }, onSelect = onSelect)
             }
         }
     }

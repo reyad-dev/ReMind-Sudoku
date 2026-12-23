@@ -41,4 +41,23 @@ class ContrastTest {
             check("$theme major line", b.majorLine, b.cell, 3f)
         }
     }
+
+    @Test
+    fun `brand panel and category inks stay readable`() {
+        listOf(
+            Triple("light", LightBrandColors, LightColors),
+            Triple("dark", DarkBrandColors, DarkColors),
+        ).forEach { (theme, b, c) ->
+            check("$theme onPanel", b.onPanel, b.panel, 4.5f)
+            check("$theme onPanel on cell", b.onPanel, b.panelCell, 4.5f)
+            check("$theme onHighlight", b.onHighlight, b.highlight, 4.5f)
+            check("$theme highlight on panel", b.highlight, b.panel, 3f)
+            listOf(b.logic, b.memory, b.attention).forEachIndexed { i, ink ->
+                check("$theme category $i", ink, c.surface, 3f)
+            }
+            check("$theme onErrorContainer", c.onErrorContainer, c.errorContainer, 4.5f)
+            check("$theme onPrimaryContainer", c.onPrimaryContainer, c.primaryContainer, 4.5f)
+            check("$theme onTertiaryContainer", c.onTertiaryContainer, c.tertiaryContainer, 4.5f)
+        }
+    }
 }

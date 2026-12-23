@@ -3,19 +3,25 @@ package com.reyad.remind.ui
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavDestination.Companion.hasRoute
@@ -29,6 +35,7 @@ import com.reyad.remind.R
 import com.reyad.remind.core.model.DigitStyle
 import com.reyad.remind.core.model.ThemeMode
 import com.reyad.remind.ui.mindgames.MindGamesHubScreen
+import com.reyad.remind.ui.mindgames.MiniGameId
 import com.reyad.remind.ui.mindgames.TrainingHubScreen
 import kotlinx.serialization.Serializable
 
@@ -50,8 +57,8 @@ data object SettingsRoute
 /** Only destinations that work are listed; later milestones add theirs. */
 private enum class TopLevel(val route: Any, @param:StringRes val label: Int, @param:DrawableRes val icon: Int) {
     PLAY(HomeRoute, R.string.nav_play, R.drawable.ic_grid),
-    GAMES(MindGamesRoute, R.string.nav_games, R.drawable.ic_play),
-    TRAINING(TrainingRoute, R.string.nav_training, R.drawable.ic_hint),
+    GAMES(MindGamesRoute, R.string.nav_games, R.drawable.ic_games),
+    TRAINING(TrainingRoute, R.string.nav_training, R.drawable.ic_training),
     SETTINGS(SettingsRoute, R.string.nav_settings, R.drawable.ic_tune),
 }
 
@@ -82,6 +89,20 @@ fun ReMindApp(
         }
     }
 
+    // Held here so Home and Training can open a game directly in the Games tab.
+    var openGame by rememberSaveable { mutableStateOf<MiniGameId?>(null) }
+    val navigateToTab: (Any) -> Unit = { route ->
+        navController.navigate(route) {
+            popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+            launchSingleTop = true
+            restoreState = true
+        }
+    }
+    val openMiniGame: (MiniGameId) -> Unit = {
+        openGame = it
+        navigateToTab(MindGamesRoute)
+    }
+
     val isGameScreen = entry?.destination?.hasRoute(GameRoute::class) == true
 
     CompositionLocalProvider(LocalDigitStyle provides appearance.digitStyle) {
@@ -93,15 +114,26 @@ fun ReMindApp(
                     TopLevel.entries.forEach { item ->
                         NavigationBarItem(
                             selected = entry?.destination?.hasRoute(item.route::class) == true,
-                            onClick = {
-                                navController.navigate(item.route) {
-                                    popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-                                    launchSingleTop = true
-                                    restoreState = true
-                                }
-                            },
+                            onClick = { navigateToTab(item.route) },
                             icon = { Icon(painterResource(item.icon), contentDescription = null) },
-                            label = { Text(stringResource(item.label)) },
+                            label = {
+                                // Four tabs share the width: shrink the label to fit rather than clip it.
+                                Text(
+                                    stringResource(item.label),
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    autoSize = TextAutoSize.StepBased(
+                                        minFontSize = 8.sp,
+                                        maxFontSize = MaterialTheme.typography.labelMedium.fontSize,
+                                        stepSize = 0.5.sp,
+                                    ),
+                                )
+                            },
+                            colors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                selectedTextColor = MaterialTheme.colorScheme.primary,
+                                indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                            ),
                         )
                     }
                 }
@@ -118,6 +150,7 @@ fun ReMindApp(
                     onDismissReplace = gameViewModel::dismissReplaceDialog,
                     onCancelGeneration = gameViewModel::cancelGeneration,
                     onDismissError = gameViewModel::dismissGenerationError,
+                    onOpenGame = openMiniGame,
                 )
             }
             composable<GameRoute> {
@@ -145,10 +178,10 @@ fun ReMindApp(
                 )
             }
             composable<MindGamesRoute> {
-                MindGamesHubScreen()
+                MindGamesHubScreen(activeGame = openGame, onSelectGame = { openGame = it })
             }
             composable<TrainingRoute> {
-                TrainingHubScreen()
+                TrainingHubScreen(onOpenGame = openMiniGame)
             }
             composable<SettingsRoute> {
                 SettingsScreen(

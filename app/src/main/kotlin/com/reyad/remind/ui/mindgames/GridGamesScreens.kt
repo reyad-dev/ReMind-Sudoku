@@ -241,6 +241,7 @@ fun ArithmeticCagesMiniScreen() {
                 modifier = Modifier.heightIn(min = 48.dp),
             ) { Text(stringResource(R.string.game_undo)) }
             Button(
+                shape = MaterialTheme.shapes.medium,
                 onClick = { seed += 11L },
                 modifier = Modifier.heightIn(min = 48.dp),
             ) { Text(stringResource(R.string.games_new_round)) }
@@ -379,6 +380,7 @@ fun NonogramMiniScreen() {
                 modifier = Modifier.heightIn(min = 48.dp),
             ) { Text(stringResource(R.string.game_undo)) }
             Button(
+                shape = MaterialTheme.shapes.medium,
                 onClick = { seed += 13L },
                 modifier = Modifier.heightIn(min = 48.dp),
             ) { Text(stringResource(R.string.games_new_round)) }
@@ -514,6 +516,7 @@ fun LogicGridMiniScreen() {
                 modifier = Modifier.heightIn(min = 48.dp),
             ) { Text(stringResource(R.string.game_undo)) }
             Button(
+                shape = MaterialTheme.shapes.medium,
                 onClick = { seed += 17L },
                 modifier = Modifier.heightIn(min = 48.dp),
             ) { Text(stringResource(R.string.games_new_round)) }
@@ -681,10 +684,12 @@ fun KakuroMiniScreen() {
 
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             OutlinedButton(
+                shape = MaterialTheme.shapes.medium,
                 onClick = { values = IntArray(puzzle.rows * puzzle.cols) },
                 modifier = Modifier.heightIn(min = 48.dp),
             ) { Text(stringResource(R.string.games_reset)) }
             Button(
+                shape = MaterialTheme.shapes.medium,
                 onClick = { puzzleIndex++ },
                 modifier = Modifier.heightIn(min = 48.dp),
             ) { Text(stringResource(R.string.games_new_round)) }
@@ -793,10 +798,12 @@ fun BinaryPuzzleMiniScreen() {
 
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             OutlinedButton(
+                shape = MaterialTheme.shapes.medium,
                 onClick = { board = fixture.givens.toIntArray() },
                 modifier = Modifier.heightIn(min = 48.dp),
             ) { Text(stringResource(R.string.games_reset)) }
             Button(
+                shape = MaterialTheme.shapes.medium,
                 onClick = { puzzleIndex++ },
                 modifier = Modifier.heightIn(min = 48.dp),
             ) { Text(stringResource(R.string.games_new_round)) }
@@ -944,6 +951,7 @@ fun FutoshikiMiniScreen() {
         }
 
         OutlinedButton(
+            shape = MaterialTheme.shapes.medium,
             onClick = { board = puzzle.givens.toIntArray() },
             modifier = Modifier.heightIn(min = 48.dp),
         ) { Text(stringResource(R.string.games_reset)) }

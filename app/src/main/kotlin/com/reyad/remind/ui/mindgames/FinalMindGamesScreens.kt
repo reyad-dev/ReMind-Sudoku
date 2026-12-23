@@ -124,6 +124,7 @@ fun ShapeReasoningMiniScreen() {
         }
 
         Button(
+            shape = MaterialTheme.shapes.medium,
             onClick = { seed += 31L },
             modifier = Modifier.heightIn(min = 48.dp),
         ) { Text(stringResource(R.string.games_new_round)) }
@@ -199,6 +200,7 @@ fun MixedLogicChallengeMiniScreen() {
                         )
                     } else {
                         OutlinedButton(
+                            shape = MaterialTheme.shapes.medium,
                             onClick = { session = session.completeComponent(comp.componentKey, accuracy = null) },
                             modifier = Modifier.heightIn(min = 48.dp),
                         ) {
@@ -218,6 +220,7 @@ fun MixedLogicChallengeMiniScreen() {
         }
 
         Button(
+            shape = MaterialTheme.shapes.medium,
             onClick = { seed += 1L },
             modifier = Modifier.heightIn(min = 48.dp),
         ) { Text(stringResource(R.string.games_new_round)) }

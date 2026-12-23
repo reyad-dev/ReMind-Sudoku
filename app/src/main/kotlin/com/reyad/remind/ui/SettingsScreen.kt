@@ -1,5 +1,6 @@
 package com.reyad.remind.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -11,6 +12,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
@@ -18,6 +20,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -47,7 +50,7 @@ fun SettingsScreen(
         Text(
             stringResource(R.string.settings_title),
             modifier = Modifier.semantics { heading() },
-            style = MaterialTheme.typography.headlineSmall,
+            style = MaterialTheme.typography.displaySmall,
             color = MaterialTheme.colorScheme.onBackground,
         )
         Text(
@@ -56,7 +59,11 @@ fun SettingsScreen(
             style = MaterialTheme.typography.titleLarge,
             color = MaterialTheme.colorScheme.onBackground,
         )
-        Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surface) {
+        Surface(
+            shape = MaterialTheme.shapes.large,
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        ) {
             Column(Modifier.selectableGroup()) {
                 ThemeMode.entries.forEach { mode ->
                     ThemeOption(mode, selected = mode == appearance.themeMode) { onSelectTheme(mode) }
@@ -69,7 +76,11 @@ fun SettingsScreen(
             style = MaterialTheme.typography.titleLarge,
             color = MaterialTheme.colorScheme.onBackground,
         )
-        Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surface) {
+        Surface(
+            shape = MaterialTheme.shapes.large,
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        ) {
             Column(Modifier.selectableGroup()) {
                 DigitStyle.entries.forEach { style ->
                     DigitOption(style, selected = style == appearance.digitStyle) { onSelectDigitStyle(style) }
@@ -102,8 +113,8 @@ private fun DigitOption(style: DigitStyle, selected: Boolean, onClick: () -> Uni
         horizontalArrangement = Arrangement.spacedBy(Spacing.lg),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        Text(stringResource(label), modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
         RadioButton(selected = selected, onClick = null)
-        Text(stringResource(label), style = MaterialTheme.typography.bodyLarge)
     }
 }
 
@@ -114,6 +125,11 @@ private fun ThemeOption(mode: ThemeMode, selected: Boolean, onClick: () -> Unit)
         ThemeMode.DARK -> R.string.theme_dark
         ThemeMode.SYSTEM -> R.string.theme_system
     }
+    val icon = when (mode) {
+        ThemeMode.LIGHT -> R.drawable.ic_sun
+        ThemeMode.DARK -> R.drawable.ic_moon
+        ThemeMode.SYSTEM -> R.drawable.ic_device
+    }
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -123,7 +139,12 @@ private fun ThemeOption(mode: ThemeMode, selected: Boolean, onClick: () -> Unit)
         horizontalArrangement = Arrangement.spacedBy(Spacing.lg),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        Icon(
+            painterResource(icon),
+            contentDescription = null,
+            tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(stringResource(label), modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
         RadioButton(selected = selected, onClick = null)
-        Text(stringResource(label), style = MaterialTheme.typography.bodyLarge)
     }
 }

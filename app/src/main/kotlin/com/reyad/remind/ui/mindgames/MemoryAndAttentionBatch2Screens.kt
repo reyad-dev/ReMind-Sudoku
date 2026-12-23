@@ -97,6 +97,7 @@ fun NBackMiniScreen() {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Button(
+                    shape = MaterialTheme.shapes.medium,
                     onClick = {
                         responses = responses + false
                         index++
@@ -106,6 +107,7 @@ fun NBackMiniScreen() {
             } else {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                     OutlinedButton(
+                        shape = MaterialTheme.shapes.medium,
                         onClick = {
                             responses = responses + false
                             index++
@@ -113,6 +115,7 @@ fun NBackMiniScreen() {
                         modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                     ) { Text(stringResource(R.string.nback_no_match)) }
                     Button(
+                        shape = MaterialTheme.shapes.medium,
                         onClick = {
                             responses = responses + true
                             index++
@@ -142,6 +145,7 @@ fun NBackMiniScreen() {
         }
 
         OutlinedButton(
+            shape = MaterialTheme.shapes.medium,
             onClick = { seed += 13L },
             modifier = Modifier.heightIn(min = 48.dp),
         ) { Text(stringResource(R.string.games_new_round)) }
@@ -214,11 +218,13 @@ fun SequenceMemoryMiniScreen() {
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             if (showingExposure) {
                 OutlinedButton(
+                    shape = MaterialTheme.shapes.medium,
                     onClick = { state = state.copy(isPaused = !state.isPaused) },
                     modifier = Modifier.heightIn(min = 48.dp),
                 ) { Text(stringResource(if (state.isPaused) R.string.games_resume else R.string.games_pause)) }
             }
             Button(
+                shape = MaterialTheme.shapes.medium,
                 onClick = { seed += 17L },
                 modifier = Modifier.heightIn(min = 48.dp),
             ) { Text(stringResource(R.string.games_new_round)) }
@@ -295,6 +301,7 @@ fun VisualSearchMiniScreen() {
                 modifier = Modifier.heightIn(min = 48.dp),
             ) { Text(stringResource(R.string.games_submit)) }
             OutlinedButton(
+                shape = MaterialTheme.shapes.medium,
                 onClick = { seed += 19L },
                 modifier = Modifier.heightIn(min = 48.dp),
             ) { Text(stringResource(R.string.games_new_round)) }
@@ -367,6 +374,7 @@ fun FindDifferenceMiniScreen() {
                 modifier = Modifier.heightIn(min = 48.dp),
             ) { Text(stringResource(R.string.games_submit)) }
             OutlinedButton(
+                shape = MaterialTheme.shapes.medium,
                 onClick = { seed += 23L },
                 modifier = Modifier.heightIn(min = 48.dp),
             ) { Text(stringResource(R.string.games_new_round)) }

@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -22,13 +21,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -41,10 +38,12 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -66,6 +65,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.reyad.remind.R
 import com.reyad.remind.core.designsystem.LocalBoardColors
+import com.reyad.remind.core.designsystem.LocalBrandColors
 import com.reyad.remind.core.designsystem.Spacing
 import com.reyad.remind.core.gameapi.Outcome
 import com.reyad.remind.core.model.DigitStyle
@@ -149,40 +149,30 @@ fun SudokuGameScreen(
                         contentDescription = stringResource(R.string.game_back),
                     )
                 }
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                val mistakeLimit = session.rules.mistakeLimit
+                val mistakeText = if (mistakeLimit != null) {
+                    stringResource(R.string.mistakes_format, session.mistakes, mistakeLimit)
+                } else {
+                    stringResource(R.string.mistakes_zen_format, session.mistakes)
+                }
+                Column(modifier = Modifier.weight(1f).padding(horizontal = Spacing.xs)) {
                     Text(
                         stringResource(uiState.currentDifficulty.labelRes()),
-                        style = MaterialTheme.typography.titleMedium,
+                        style = MaterialTheme.typography.titleLarge,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    val mistakeLimit = session.rules.mistakeLimit
-                    val mistakeText = if (mistakeLimit != null) {
-                        stringResource(R.string.mistakes_format, session.mistakes, mistakeLimit)
-                    } else {
-                        stringResource(R.string.mistakes_zen_format, session.mistakes)
-                    }
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            digitStyle.format(mistakeText),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Text(
-                            "·",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Text(
-                            digitStyle.format(formatElapsed(uiState.elapsedMs)),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
+                    Text(
+                        digitStyle.format(mistakeText),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
+                Text(
+                    digitStyle.format(formatElapsed(uiState.elapsedMs)),
+                    style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"),
+                    maxLines = 1,
+                )
                 if (session.outcome == Outcome.COMPLETED) {
                     TextButton(onClick = onToggleReview) {
                         Text(stringResource(R.string.complete_hide_review))
@@ -202,7 +192,7 @@ fun SudokuGameScreen(
             if (session.outcome == Outcome.PAUSED) {
                 Surface(
                     modifier = boardModifier.aspectRatio(1f),
-                    shape = RoundedCornerShape(8.dp),
+                    shape = MaterialTheme.shapes.medium,
                     color = MaterialTheme.colorScheme.surfaceVariant,
                 ) {
                     Box(contentAlignment = Alignment.Center) {
@@ -261,13 +251,6 @@ fun SudokuGameScreen(
                         onClick = onRedo,
                     )
                     ToolButton(
-                        icon = R.drawable.ic_erase,
-                        label = stringResource(R.string.game_erase),
-                        enabled = session.selectedCell != null && !session.isGiven(session.selectedCell!!),
-                        active = false,
-                        onClick = onErase,
-                    )
-                    ToolButton(
                         icon = R.drawable.ic_notes,
                         label = stringResource(R.string.game_notes),
                         enabled = true,
@@ -284,52 +267,24 @@ fun SudokuGameScreen(
                     )
                 }
 
-                // Number pad (always LTR); 5+4 split on compact/landscape widths keeps targets >= 48dp.
+                // Nine digits plus erase, always LTR; two rows of five on compact widths keep targets >= 48dp.
+                val canErase = session.selectedCell != null && !session.isGiven(session.selectedCell!!)
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                    if (useSplitPad) {
-                        Column(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            ) {
-                                for (digit in 1..5) {
-                                    DigitKey(
-                                        digit = digit,
-                                        noteMode = uiState.noteMode,
-                                        onClick = { onEnterDigit(digit) },
-                                        modifier = Modifier.weight(1f),
-                                    )
+                    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        (1..10).chunked(if (useSplitPad) 5 else 10).forEach { keys ->
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                keys.forEach { key ->
+                                    if (key <= 9) {
+                                        DigitKey(
+                                            digit = key,
+                                            noteMode = uiState.noteMode,
+                                            onClick = { onEnterDigit(key) },
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                    } else {
+                                        EraseKey(enabled = canErase, onClick = onErase, modifier = Modifier.weight(1f))
+                                    }
                                 }
-                            }
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            ) {
-                                for (digit in 6..9) {
-                                    DigitKey(
-                                        digit = digit,
-                                        noteMode = uiState.noteMode,
-                                        onClick = { onEnterDigit(digit) },
-                                        modifier = Modifier.weight(1f),
-                                    )
-                                }
-                            }
-                        }
-                    } else {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            for (digit in 1..9) {
-                                DigitKey(
-                                    digit = digit,
-                                    noteMode = uiState.noteMode,
-                                    onClick = { onEnterDigit(digit) },
-                                    modifier = Modifier.weight(1f),
-                                )
                             }
                         }
                     }
@@ -386,7 +341,7 @@ fun SudokuGameScreen(
             title = { Text(stringResource(R.string.pause_title)) },
             text = { Text(stringResource(R.string.pause_board_hidden)) },
             confirmButton = {
-                Button(onClick = onResume) {
+                Button(shape = MaterialTheme.shapes.medium, onClick = onResume) {
                     Text(stringResource(R.string.pause_resume))
                 }
             },
@@ -410,7 +365,7 @@ fun SudokuGameScreen(
             title = { Text(stringResource(R.string.failed_title)) },
             text = { Text(stringResource(R.string.failed_body, session.mistakes)) },
             confirmButton = {
-                Button(onClick = onContinuePractice) {
+                Button(shape = MaterialTheme.shapes.medium, onClick = onContinuePractice) {
                     Text(stringResource(R.string.failed_continue_practice))
                 }
             },
@@ -434,7 +389,7 @@ fun SudokuGameScreen(
             title = { Text(stringResource(R.string.restart_confirm_title)) },
             text = { Text(stringResource(R.string.restart_confirm_body)) },
             confirmButton = {
-                Button(onClick = onConfirmRestart) {
+                Button(shape = MaterialTheme.shapes.medium, onClick = onConfirmRestart) {
                     Text(stringResource(R.string.pause_restart))
                 }
             },
@@ -456,24 +411,46 @@ private fun DigitKey(
 ) {
     val digitStyle = LocalDigitStyle.current
     val cd = stringResource(R.string.game_digit_cd, digit)
-    FilledTonalButton(
-        onClick = onClick,
-        modifier = modifier
-            .heightIn(min = 48.dp)
-            .height(52.dp)
-            .semantics { contentDescription = cd },
-        shape = RoundedCornerShape(8.dp),
-        contentPadding = PaddingValues(0.dp),
-    ) {
+    PadKey(enabled = true, onClick = onClick, modifier = modifier.semantics { contentDescription = cd }) {
         Text(
             text = digitStyle.format(digit),
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = if (noteMode) FontWeight.Normal else FontWeight.SemiBold,
+            style = if (noteMode) MaterialTheme.typography.titleMedium else MaterialTheme.typography.headlineSmall,
+            color = LocalBoardColors.current.entered,
         )
     }
 }
 
-private fun Technique.labelRes(): Int = when (this) {
+@Composable
+private fun EraseKey(enabled: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    PadKey(enabled = enabled, onClick = onClick, modifier = modifier) {
+        Icon(
+            painterResource(R.drawable.ic_erase),
+            contentDescription = stringResource(R.string.game_erase),
+            tint = MaterialTheme.colorScheme.onSurface.copy(alpha = if (enabled) 1f else 0.38f),
+        )
+    }
+}
+
+@Composable
+private fun PadKey(
+    enabled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    Surface(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = modifier.heightIn(min = 56.dp),
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    ) {
+        Box(contentAlignment = Alignment.Center) { content() }
+    }
+}
+
+internal fun Technique.labelRes(): Int = when (this) {
     Technique.NAKED_SINGLE -> R.string.technique_naked_single
     Technique.HIDDEN_SINGLE -> R.string.technique_hidden_single
     Technique.LOCKED_CANDIDATES -> R.string.technique_locked_candidates
@@ -517,12 +494,42 @@ private fun SudokuBoard(
         else -> emptySet()
     }
 
-    Box(
+    BoxWithConstraints(
         modifier = modifier
             .aspectRatio(1f)
-            .border(2.dp, boardColors.majorLine),
+            .clip(MaterialTheme.shapes.medium)
+            .border(2.dp, boardColors.majorLine, MaterialTheme.shapes.medium),
     ) {
-        Column(modifier = Modifier.fillMaxSize()) {
+        // Sized from the cell, not the system font scale, so digits never clip.
+        val digitText = with(LocalDensity.current) {
+            MaterialTheme.typography.titleLarge.copy(
+                fontSize = (maxWidth / 9 * 0.56f).toSp(),
+                lineHeight = (maxWidth / 9 * 0.8f).toSp(),
+                fontFeatureSettings = "tnum",
+            )
+        }
+        val noteText = with(LocalDensity.current) {
+            MaterialTheme.typography.labelSmall.copy(
+                fontSize = (maxWidth / 9 * 0.25f).toSp(),
+                lineHeight = (maxWidth / 9 * 0.29f).toSp(),
+            )
+        }
+        // Rules are drawn over the cells so neighbouring fills cannot thin them.
+        val rules = Modifier.drawWithContent {
+            drawContent()
+            val step = size.width / 9
+            for (pass in 0..1) {
+                for (i in 1..8) {
+                    val major = i % 3 == 0
+                    if (major != (pass == 1)) continue
+                    val color = if (major) boardColors.majorLine else boardColors.minorLine
+                    val width = if (major) 2.dp.toPx() else 1.dp.toPx()
+                    drawLine(color, Offset(i * step, 0f), Offset(i * step, size.height), width)
+                    drawLine(color, Offset(0f, i * step), Offset(size.width, i * step), width)
+                }
+            }
+        }
+        Column(modifier = Modifier.fillMaxSize().then(rules)) {
             for (row in 0 until 9) {
                 Row(modifier = Modifier.weight(1f).fillMaxWidth()) {
                     for (col in 0 until 9) {
@@ -557,30 +564,11 @@ private fun SudokuBoard(
                             else -> stringResource(R.string.game_cell_cd_empty, row + 1, col + 1)
                         }
 
-                        val rightBorder = if (col == 2 || col == 5) 2.dp else 0.5.dp
-                        val bottomBorder = if (row == 2 || row == 5) 2.dp else 0.5.dp
-                        val rightColor = if (col == 2 || col == 5) boardColors.majorLine else boardColors.minorLine
-                        val bottomColor = if (row == 2 || row == 5) boardColors.majorLine else boardColors.minorLine
-
                         Box(
                             modifier = Modifier
                                 .weight(1f)
                                 .aspectRatio(1f)
                                 .background(bgColor)
-                                .drawBehind {
-                                    drawLine(
-                                        color = rightColor,
-                                        start = Offset(size.width, 0f),
-                                        end = Offset(size.width, size.height),
-                                        strokeWidth = rightBorder.toPx(),
-                                    )
-                                    drawLine(
-                                        color = bottomColor,
-                                        start = Offset(0f, size.height),
-                                        end = Offset(size.width, size.height),
-                                        strokeWidth = bottomBorder.toPx(),
-                                    )
-                                }
                                 .then(
                                     if (isSelected) Modifier.border(2.dp, primaryColor)
                                     else if (isHinted) Modifier.border(2.dp, MaterialTheme.colorScheme.secondary)
@@ -601,8 +589,8 @@ private fun SudokuBoard(
                                         isGiven -> boardColors.given
                                         else -> boardColors.entered
                                     },
-                                    style = MaterialTheme.typography.titleLarge,
-                                    fontWeight = if (isGiven) FontWeight.Bold else FontWeight.Medium,
+                                    style = digitText,
+                                    fontWeight = if (isGiven) FontWeight.SemiBold else FontWeight.Medium,
                                     textAlign = TextAlign.Center,
                                 )
                                 // Non-color error marker (underline bar) for accessibility.
@@ -629,7 +617,7 @@ private fun SudokuBoard(
                                                         if (d in mask) {
                                                             Text(
                                                                 text = digitStyle.format(d),
-                                                                style = MaterialTheme.typography.labelSmall,
+                                                                style = noteText,
                                                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                                             )
                                                         }
@@ -664,7 +652,7 @@ private fun HintBanner(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
     ) {
         Column(
-            modifier = Modifier.padding(Spacing.sm),
+            modifier = Modifier.padding(Spacing.lg),
             verticalArrangement = Arrangement.spacedBy(Spacing.xs),
         ) {
             when (val content = hint.content) {
@@ -701,11 +689,11 @@ private fun HintBanner(
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                         if (hint.stage != HintStage.EXPLAIN) {
-                            OutlinedButton(onClick = onNext) {
+                            OutlinedButton(shape = MaterialTheme.shapes.medium, onClick = onNext) {
                                 Text(stringResource(R.string.game_hint_next))
                             }
                         }
-                        Button(onClick = onApply) {
+                        Button(shape = MaterialTheme.shapes.medium, onClick = onApply) {
                             Text(stringResource(R.string.game_hint_apply))
                         }
                     }
@@ -717,7 +705,7 @@ private fun HintBanner(
                         color = MaterialTheme.colorScheme.onSecondaryContainer,
                     )
                     if (canReveal) {
-                        OutlinedButton(onClick = onReveal) {
+                        OutlinedButton(shape = MaterialTheme.shapes.medium, onClick = onReveal) {
                             Text(stringResource(R.string.game_hint_reveal))
                         }
                     }
@@ -737,7 +725,7 @@ private fun ToolButton(
     onClick: () -> Unit,
 ) {
     Surface(
-        shape = RoundedCornerShape(10.dp),
+        shape = MaterialTheme.shapes.medium,
         color = if (active) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
         border = if (active) BorderStroke(1.dp, MaterialTheme.colorScheme.primary) else null,
     ) {
@@ -751,7 +739,7 @@ private fun ToolButton(
                     }
                 }
                 .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-                .padding(horizontal = 10.dp, vertical = 6.dp),
+                .padding(horizontal = 14.dp, vertical = Spacing.sm),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
@@ -763,7 +751,7 @@ private fun ToolButton(
                     active -> MaterialTheme.colorScheme.primary
                     else -> MaterialTheme.colorScheme.onSurface
                 },
-                modifier = Modifier.size(22.dp),
+                modifier = Modifier.size(24.dp),
             )
             Text(
                 text = label,
@@ -794,23 +782,28 @@ private fun CompleteScreen(
         verticalArrangement = Arrangement.spacedBy(Spacing.md),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        val digitStyle = LocalDigitStyle.current
+        LevelGlyph(
+            level = uiState.currentDifficulty.ordinal + 1,
+            filled = LocalBrandColors.current.highlight,
+            empty = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.padding(top = Spacing.xl).size(88.dp),
+        )
         Text(
             stringResource(R.string.complete_title),
             modifier = Modifier.semantics { heading() },
             style = MaterialTheme.typography.headlineLarge,
-            color = MaterialTheme.colorScheme.primary,
-        )
-        Text(
-            stringResource(uiState.currentDifficulty.labelRes()),
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
-        val digitStyle = LocalDigitStyle.current
-        Card(modifier = Modifier.fillMaxWidth()) {
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = MaterialTheme.shapes.large,
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        ) {
             Column(
-                modifier = Modifier.padding(Spacing.md),
-                verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+                modifier = Modifier.padding(Spacing.lg),
+                verticalArrangement = Arrangement.spacedBy(Spacing.md),
             ) {
                 StatRow(stringResource(R.string.complete_time), digitStyle.format(formatElapsed(uiState.elapsedMs)))
                 StatRow(stringResource(R.string.complete_mistakes), digitStyle.format(session.mistakes))
@@ -829,10 +822,10 @@ private fun CompleteScreen(
 
         Spacer(modifier = Modifier.height(Spacing.sm))
 
-        Button(onClick = onNewGame, modifier = Modifier.fillMaxWidth()) {
+        Button(shape = MaterialTheme.shapes.medium, onClick = onNewGame, modifier = Modifier.fillMaxWidth()) {
             Text(stringResource(R.string.complete_new_game))
         }
-        OutlinedButton(onClick = onReview, modifier = Modifier.fillMaxWidth()) {
+        OutlinedButton(shape = MaterialTheme.shapes.medium, onClick = onReview, modifier = Modifier.fillMaxWidth()) {
             Text(stringResource(R.string.complete_review))
         }
         TextButton(onClick = onHome) {

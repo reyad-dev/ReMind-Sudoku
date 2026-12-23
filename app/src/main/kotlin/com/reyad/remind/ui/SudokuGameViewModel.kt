@@ -53,7 +53,14 @@ data class ActiveSessionSummary(
     val activeMs: Long,
     val mistakes: Int,
     val mistakeLimit: Int?,
+    /** Digits on the saved board (0 is empty) for the home preview; empty when it could not be read. */
+    val board: List<Int> = emptyList(),
+    val givenCells: Set<Int> = emptySet(),
 )
+
+private fun SudokuSessionState.boardDigits(): List<Int> = List(spec.cellCount) { board[it] }
+
+private fun SudokuSessionState.givenCells(): Set<Int> = (0 until spec.cellCount).filterTo(mutableSetOf()) { isGiven(it) }
 
 data class SudokuUiState(
     val activeSessionSummary: ActiveSessionSummary? = null,
@@ -111,6 +118,10 @@ class SudokuGameViewModel @Inject constructor(
                 is DecodeResult.Valid -> r.state
                 else -> null
             }
+            val saved = rules?.let { r ->
+                (SessionCodec.decodeState(session.stateJson, session.codecVersion) as? DecodeResult.Valid)
+                    ?.state?.toSessionState(r)
+            }
             val diff = Difficulty.entries.firstOrNull { it.id == puzzle.difficultyId } ?: Difficulty.EASY
             _uiState.update {
                 it.copy(
@@ -120,6 +131,8 @@ class SudokuGameViewModel @Inject constructor(
                         activeMs = session.activeMs,
                         mistakes = session.mistakes,
                         mistakeLimit = rules?.mistakeLimit,
+                        board = saved?.boardDigits().orEmpty(),
+                        givenCells = saved?.givenCells().orEmpty(),
                     ),
                 )
             }
@@ -240,6 +253,8 @@ class SudokuGameViewModel @Inject constructor(
                                 activeMs = 0L,
                                 mistakes = 0,
                                 mistakeLimit = rules.mistakeLimit,
+                                board = initialState.boardDigits(),
+                                givenCells = initialState.givenCells(),
                             ),
                         )
                     }
@@ -504,6 +519,8 @@ class SudokuGameViewModel @Inject constructor(
                         activeMs = 0L,
                         mistakes = 0,
                         mistakeLimit = state.rules.mistakeLimit,
+                        board = initial.boardDigits(),
+                        givenCells = initial.givenCells(),
                     ),
                 )
             }
@@ -547,6 +564,8 @@ class SudokuGameViewModel @Inject constructor(
                         activeMs = activeMs,
                         mistakes = next.mistakes,
                         mistakeLimit = next.rules.mistakeLimit,
+                        board = next.boardDigits(),
+                        givenCells = next.givenCells(),
                     )
                 },
             )

@@ -1,6 +1,7 @@
 package com.reyad.remind.ui.mindgames
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -28,6 +29,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -36,6 +42,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.reyad.remind.R
+import com.reyad.remind.core.designsystem.LocalBrandColors
 import com.reyad.remind.core.designsystem.Spacing
 import com.reyad.remind.engine.mindgames.extended.ChessMove
 import com.reyad.remind.engine.mindgames.extended.ChessPiece
@@ -54,6 +61,9 @@ import com.reyad.remind.engine.mindgames.extended.SlidingCarsEngine
 import com.reyad.remind.engine.mindgames.extended.SokobanEngine
 import com.reyad.remind.engine.mindgames.extended.TangramEngine
 import com.reyad.remind.engine.mindgames.extended.TangramPlacement
+import com.reyad.remind.ui.MoveDirection
+import com.reyad.remind.ui.MoveIcon
+import com.reyad.remind.ui.MoveRow
 
 // ── G22 Chess Tactics ────────────────────────────────────────────────────────
 
@@ -149,6 +159,7 @@ fun ChessTacticsMiniScreen() {
         }
 
         OutlinedButton(
+            shape = MaterialTheme.shapes.medium,
             onClick = { selectedSquare = null; solved = false; wrongAttempt = false },
             modifier = Modifier.heightIn(min = 48.dp),
         ) { Text(stringResource(R.string.games_reset)) }
@@ -239,15 +250,16 @@ fun SlidingCarsMiniScreen() {
         }
 
         val selVehicle = board.vehicles.firstOrNull { it.id == selectedId }
-        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), modifier = Modifier.fillMaxWidth()) {
+        MoveRow {
             if (selVehicle?.orientation == Orientation.HORIZONTAL) {
-                OutlinedButton(onClick = { slideSelected(-1) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("←") }
-                OutlinedButton(onClick = { slideSelected(1) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("→") }
+                OutlinedButton(shape = MaterialTheme.shapes.medium, onClick = { slideSelected(-1) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { MoveIcon(MoveDirection.LEFT) }
+                OutlinedButton(shape = MaterialTheme.shapes.medium, onClick = { slideSelected(1) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { MoveIcon(MoveDirection.RIGHT) }
             } else {
-                OutlinedButton(onClick = { slideSelected(-1) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("↑") }
-                OutlinedButton(onClick = { slideSelected(1) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("↓") }
+                OutlinedButton(shape = MaterialTheme.shapes.medium, onClick = { slideSelected(-1) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { MoveIcon(MoveDirection.UP) }
+                OutlinedButton(shape = MaterialTheme.shapes.medium, onClick = { slideSelected(1) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { MoveIcon(MoveDirection.DOWN) }
             }
             OutlinedButton(
+                shape = MaterialTheme.shapes.medium,
                 onClick = { board = initial; moves = 0; selectedId = "X" },
                 modifier = Modifier.heightIn(min = 48.dp),
             ) { Text(stringResource(R.string.games_reset)) }
@@ -282,30 +294,13 @@ fun SokobanMiniScreen() {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                         for (c in 0 until map.cols) {
                             val cell = r to c
-                            val glyph = when {
-                                cell in map.walls -> "#"
-                                cell == state.player -> "P"
-                                cell in state.crates && cell in map.goals -> "✓"
-                                cell in state.crates -> "□"
-                                cell in map.goals -> "◎"
-                                else -> ""
-                            }
-                            val bg = when {
-                                cell in map.walls -> MaterialTheme.colorScheme.surfaceContainerHighest
-                                cell == state.player -> MaterialTheme.colorScheme.primaryContainer
-                                cell in state.crates -> MaterialTheme.colorScheme.tertiaryContainer
-                                else -> MaterialTheme.colorScheme.surfaceContainerLow
-                            }
-                            Surface(
+                            SokobanTile(
+                                wall = cell in map.walls,
+                                player = cell == state.player,
+                                crate = cell in state.crates,
+                                goal = cell in map.goals,
                                 modifier = Modifier.weight(1f).aspectRatio(1f),
-                                shape = RoundedCornerShape(4.dp),
-                                color = bg,
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Text(glyph, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                                }
-                            }
+                            )
                         }
                     }
                 }
@@ -318,17 +313,59 @@ fun SokobanMiniScreen() {
             Text(stringResource(R.string.soko_deadlock), color = MaterialTheme.colorScheme.error)
         }
 
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-            OutlinedButton(onClick = { move(Direction.LEFT) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("←") }
-            OutlinedButton(onClick = { move(Direction.UP) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("↑") }
-            OutlinedButton(onClick = { move(Direction.DOWN) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("↓") }
-            OutlinedButton(onClick = { move(Direction.RIGHT) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("→") }
+        MoveRow {
+            OutlinedButton(shape = MaterialTheme.shapes.medium, onClick = { move(Direction.LEFT) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { MoveIcon(MoveDirection.LEFT) }
+            OutlinedButton(shape = MaterialTheme.shapes.medium, onClick = { move(Direction.UP) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { MoveIcon(MoveDirection.UP) }
+            OutlinedButton(shape = MaterialTheme.shapes.medium, onClick = { move(Direction.DOWN) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { MoveIcon(MoveDirection.DOWN) }
+            OutlinedButton(shape = MaterialTheme.shapes.medium, onClick = { move(Direction.RIGHT) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { MoveIcon(MoveDirection.RIGHT) }
         }
 
         OutlinedButton(
+            shape = MaterialTheme.shapes.medium,
             onClick = { state = SokobanEngine.initialState(map); moves = 0 },
             modifier = Modifier.heightIn(min = 48.dp),
         ) { Text(stringResource(R.string.games_reset)) }
+    }
+}
+
+/** Every tile differs by shape as well as color: solid wall, round player, braced crate, ringed goal. */
+@Composable
+private fun SokobanTile(wall: Boolean, player: Boolean, crate: Boolean, goal: Boolean, modifier: Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    val brand = LocalBrandColors.current
+    val label = when {
+        wall -> R.string.soko_cd_wall
+        player -> R.string.soko_cd_player
+        crate && goal -> R.string.soko_cd_crate_done
+        crate -> R.string.soko_cd_crate
+        goal -> R.string.soko_cd_goal
+        else -> null
+    }?.let { stringResource(it) }
+    Canvas(modifier.then(if (label != null) Modifier.semantics { contentDescription = label } else Modifier)) {
+        val w = size.minDimension
+        val line = Stroke(w * 0.06f)
+        val corner = CornerRadius(w * 0.1f)
+        drawRoundRect(if (wall) scheme.onSurfaceVariant else scheme.surface, cornerRadius = corner)
+        if (goal) {
+            drawCircle(brand.attention, w * 0.34f, style = line)
+            if (!crate && !player) drawCircle(brand.attention, w * 0.1f)
+        }
+        if (player) {
+            drawCircle(scheme.primary, w * 0.25f)
+        } else if (crate) {
+            val a = w * 0.22f
+            val b = w - a
+            drawRoundRect(if (goal) scheme.primary else brand.highlight, Offset(a, a), Size(b - a, b - a), corner)
+            val ink = if (goal) scheme.onPrimary else brand.onHighlight
+            if (goal) {
+                drawLine(ink, Offset(w * 0.36f, w * 0.51f), Offset(w * 0.46f, w * 0.61f), line.width, StrokeCap.Round)
+                drawLine(ink, Offset(w * 0.46f, w * 0.61f), Offset(w * 0.65f, w * 0.4f), line.width, StrokeCap.Round)
+            } else {
+                val m = w * 0.32f
+                drawLine(ink, Offset(m, m), Offset(w - m, w - m), line.width, StrokeCap.Round)
+                drawLine(ink, Offset(w - m, m), Offset(m, w - m), line.width, StrokeCap.Round)
+            }
+        }
     }
 }
 
@@ -389,10 +426,12 @@ fun RoutePlanningMiniScreen() {
 
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             Button(
+                shape = MaterialTheme.shapes.medium,
                 onClick = { checked = RoutePlanningEngine.isOptimalRoute(graph, path) },
                 modifier = Modifier.heightIn(min = 48.dp),
             ) { Text(stringResource(R.string.games_submit)) }
             OutlinedButton(
+                shape = MaterialTheme.shapes.medium,
                 onClick = { path = listOf(graph.start); checked = null },
                 modifier = Modifier.heightIn(min = 48.dp),
             ) { Text(stringResource(R.string.games_reset)) }
@@ -475,13 +514,14 @@ fun TangramMiniScreen() {
             Text(stringResource(R.string.tan_solved), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleMedium)
         }
 
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-            OutlinedButton(onClick = { updateActive { it.copy(offsetX = (it.offsetX - 1).coerceAtLeast(0)) } }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("←") }
-            OutlinedButton(onClick = { updateActive { it.copy(offsetX = (it.offsetX + 1).coerceAtMost(2)) } }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("→") }
-            OutlinedButton(onClick = { updateActive { it.copy(offsetY = (it.offsetY - 1).coerceAtLeast(0)) } }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("↑") }
-            OutlinedButton(onClick = { updateActive { it.copy(offsetY = (it.offsetY + 1).coerceAtMost(1)) } }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("↓") }
+        MoveRow {
+            OutlinedButton(shape = MaterialTheme.shapes.medium, onClick = { updateActive { it.copy(offsetX = (it.offsetX - 1).coerceAtLeast(0)) } }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { MoveIcon(MoveDirection.LEFT) }
+            OutlinedButton(shape = MaterialTheme.shapes.medium, onClick = { updateActive { it.copy(offsetX = (it.offsetX + 1).coerceAtMost(2)) } }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { MoveIcon(MoveDirection.RIGHT) }
+            OutlinedButton(shape = MaterialTheme.shapes.medium, onClick = { updateActive { it.copy(offsetY = (it.offsetY - 1).coerceAtLeast(0)) } }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { MoveIcon(MoveDirection.UP) }
+            OutlinedButton(shape = MaterialTheme.shapes.medium, onClick = { updateActive { it.copy(offsetY = (it.offsetY + 1).coerceAtMost(1)) } }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { MoveIcon(MoveDirection.DOWN) }
         }
         Button(
+            shape = MaterialTheme.shapes.medium,
             onClick = { updateActive { it.copy(rotationSteps = (it.rotationSteps + 1) % 4) } },
             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
         ) { Text(stringResource(R.string.tan_rotate)) }
@@ -567,6 +607,7 @@ fun ConnectPathsMiniScreen() {
         }
 
         OutlinedButton(
+            shape = MaterialTheme.shapes.medium,
             onClick = { paths = puzzle.endpoints.associate { it.colorId to listOf(it.a) } },
             modifier = Modifier.heightIn(min = 48.dp),
         ) { Text(stringResource(R.string.games_reset)) }

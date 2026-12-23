@@ -189,6 +189,7 @@ fun MemoryMatrixMiniScreen() {
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             if (current.outcome == Outcome.ACTIVE || current.outcome == Outcome.PAUSED) {
                 OutlinedButton(
+                    shape = MaterialTheme.shapes.medium,
                     onClick = {
                         val action = if (isPaused) MemoryMatrixAction.Resume else MemoryMatrixAction.Pause
                         val res = engine.reduce(current, action)
@@ -201,6 +202,7 @@ fun MemoryMatrixMiniScreen() {
             }
             if (current.phase == MatrixPhase.RECALL && !isPaused) {
                 Button(
+                    shape = MaterialTheme.shapes.medium,
                     onClick = {
                         val res = engine.reduce(current, MemoryMatrixAction.Submit)
                         if (res is ActionResult.Accepted) state = res.state
@@ -209,6 +211,7 @@ fun MemoryMatrixMiniScreen() {
                 ) { Text(stringResource(R.string.games_submit)) }
             }
             Button(
+                shape = MaterialTheme.shapes.medium,
                 onClick = { seed += 19L },
                 modifier = Modifier.heightIn(min = 48.dp),
             ) { Text(stringResource(R.string.games_new_round)) }
@@ -255,6 +258,7 @@ fun TargetNumberMiniScreen() {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
             round.operands.forEach { n ->
                 OutlinedButton(
+                    shape = MaterialTheme.shapes.medium,
                     onClick = { expression += n.toString() },
                     modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                 ) { Text(n.toString()) }
@@ -263,6 +267,7 @@ fun TargetNumberMiniScreen() {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
             listOf("+", "-", "*", "/", "(", ")").forEach { op ->
                 OutlinedButton(
+                    shape = MaterialTheme.shapes.medium,
                     onClick = { expression += op },
                     modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                 ) { Text(op) }
@@ -279,6 +284,7 @@ fun TargetNumberMiniScreen() {
 
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             Button(
+                shape = MaterialTheme.shapes.medium,
                 onClick = {
                     val result = SafeExpressionEvaluator.evaluate(expression)
                     if (result == null) {
@@ -293,10 +299,12 @@ fun TargetNumberMiniScreen() {
                 modifier = Modifier.heightIn(min = 48.dp),
             ) { Text(stringResource(R.string.games_submit)) }
             OutlinedButton(
+                shape = MaterialTheme.shapes.medium,
                 onClick = { expression = ""; evaluatedText = null; isMatch = null },
                 modifier = Modifier.heightIn(min = 48.dp),
             ) { Text(stringResource(R.string.games_clear)) }
             OutlinedButton(
+                shape = MaterialTheme.shapes.medium,
                 onClick = { roundIdx++ },
                 modifier = Modifier.heightIn(min = 48.dp),
             ) { Text(stringResource(R.string.games_new_round)) }
@@ -377,6 +385,7 @@ fun NumberRecallMiniScreen() {
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             if (!isRecallPhase) {
                 OutlinedButton(
+                    shape = MaterialTheme.shapes.medium,
                     onClick = { isPaused = !isPaused },
                     modifier = Modifier.heightIn(min = 48.dp),
                 ) { Text(stringResource(if (isPaused) R.string.games_resume else R.string.games_pause)) }
@@ -389,6 +398,7 @@ fun NumberRecallMiniScreen() {
                 ) { Text(stringResource(R.string.games_submit)) }
             }
             Button(
+                shape = MaterialTheme.shapes.medium,
                 onClick = { seed += 23L },
                 modifier = Modifier.heightIn(min = 48.dp),
             ) { Text(stringResource(R.string.games_new_round)) }
@@ -499,6 +509,7 @@ fun PatternRecallMiniScreen() {
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             if (!isRecallPhase) {
                 OutlinedButton(
+                    shape = MaterialTheme.shapes.medium,
                     onClick = { isPaused = !isPaused },
                     modifier = Modifier.heightIn(min = 48.dp),
                 ) { Text(stringResource(if (isPaused) R.string.games_resume else R.string.games_pause)) }
@@ -510,11 +521,13 @@ fun PatternRecallMiniScreen() {
                     modifier = Modifier.heightIn(min = 48.dp),
                 ) { Text(stringResource(R.string.games_submit)) }
                 OutlinedButton(
+                    shape = MaterialTheme.shapes.medium,
                     onClick = { chosen = emptyList(); evaluated = false },
                     modifier = Modifier.heightIn(min = 48.dp),
                 ) { Text(stringResource(R.string.games_clear)) }
             }
             Button(
+                shape = MaterialTheme.shapes.medium,
                 onClick = { seed += 29L },
                 modifier = Modifier.heightIn(min = 48.dp),
             ) { Text(stringResource(R.string.games_new_round)) }

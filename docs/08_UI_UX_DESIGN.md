@@ -1,30 +1,35 @@
 # UI/UX design system — Light first
 ## Visual concept
-Quiet, premium, editorial, minimal Material 3 with original identity. Bright near-white surfaces, indigo actions, teal positive accents, no full-screen gradients, visual clutter, stock illustrations or competitor screenshot copying. Design board for rapid scanning. Dark mode optional; System third option, never initial default. On first install theme=LIGHT independent of system. Persist DataStore; apply system bars and splash consistently. Dynamic color off by default for predictable grid contrasts.
+Quiet, premium, editorial, minimal Material 3 with original identity. Everything is built from the puzzle cell: petrol actions, a saffron highlighter for the active cell, printed digits in black ink and the player's digits in ballpoint blue (ADR-005). No full-screen gradients, visual clutter, stock illustrations or competitor screenshot copying. Design board for rapid scanning. Dark mode optional; System third option, never initial default. On first install theme=LIGHT independent of system. Persist DataStore; apply system bars and splash consistently. Dynamic color off by default for predictable grid contrasts.
 
 ## Design tokens (starting palette; validate WCAG contrast on actual pairings)
+Source of truth: `core/designsystem` `Color.kt`; `ContrastTest` checks the pairings.
+
 | Token | Light | Dark |
 |---|---|---|
-| background | #F7F8FC | #10141E |
-| surface | #FFFFFF | #191F2D |
-| surfaceVariant | #EEF1F8 | #232B3B |
-| primary | #4F46E5 | #A5B4FC |
-| onPrimary | #FFFFFF | #1E1B4B |
-| onSurface | #172033 | #F1F5F9 |
-| secondaryText | #536078 | #B6C1D5 |
-| outline | #8792A6 | #78869E |
-| positive | #087F72 | #5EEAD4 |
-| error | #B91C1C | #FCA5A5 |
-| boardGiven | #172033 | #F1F5F9 |
-| boardEntered | #3730A3 | #C7D2FE |
-| boardPeer | #EEF2FF | #26324A |
-| boardSame | #DCE5FF | #36456A |
-| boardSelected | #C7D2FE | #414D80 |
-| boardMajorLine | #526078 | #AAB5CB |
-| boardMinorLine | #B6BED0 | #58657B |
-| boardErrorFill | #FEE2E2 | #512A34 |
+| background | #F1F6F4 | #0C1A19 |
+| surface | #FFFFFF | #142726 |
+| surfaceVariant | #E2EBE8 | #1D3432 |
+| primary | #0B5D56 | #86D3C6 |
+| onSurface | #10201F | #EAF3F1 |
+| secondaryText | #475B58 | #B0C4C0 |
+| outline | #738682 | #7E9591 |
+| error | #B3261E | #FFB4A9 |
+| panel | #0B5D56 | #134540 |
+| highlight | #F5B83D | #F5B83D |
+| logic / memory / attention | #0E7A70 / #75398A / #C4452D | #6FCBBD / #DDABEC / #FF9C85 |
+| boardGiven | #10201F | #EAF3F1 |
+| boardEntered | #1746B0 | #A9CBFF |
+| boardPeer | #EBF2F0 | #1D3532 |
+| boardSame | #FFEDC2 | #433817 |
+| boardSelected | #FFD160 | #614B15 |
+| boardMajorLine | #2C4441 | #9DB5B0 |
+| boardMinorLine | #BACAC6 | #3B5551 |
+| boardErrorFill | #FCE0DC | #5E211B |
 
-Typography: system Roboto/available Latin; Tajawal Arabic if OFL license bundled and reviewed, else system Arabic. 32sp display, 24 title, 20 section, 16 body, 14 secondary, 12 caption. Board digits 24–28sp at 9×9 if space; responsive 16×16 with zoom. Use tabular digits where available. 4/8/12/16/24/32dp spacing; screen margins 16–20dp; card radius 16–20dp, buttons 14dp, minimal elevation. Icons modern outlined consistent 24dp (Material Symbols/vector resources with licenses), target ≥48dp. No emoji as primary controls. Animation 120–220ms, reduced-motion option and system respect. Haptics and audio off initially.
+Icons: UI icons are 24dp vectors with a 1.8 rounded stroke. Game icons are drawn in `Glyphs.kt` on the same grid; the category ink marks the piece the player acts on. Level icons count like die pips and always sit beside the level name.
+
+Typography: Alexandria (OFL, bundled with its license) for Arabic and Latin. 28sp display, 22 title, 19 section, 15 body, 14 secondary, 12 caption. Board digits scale with the cell (56% of its side), not the system font size; responsive 16×16 with zoom. Use tabular digits where available. 4/8/12/16/24/32dp spacing; screen margins 16–20dp; card radius 16–20dp, buttons 14dp, minimal elevation. Icons modern outlined consistent 24dp (Material Symbols/vector resources with licenses), target ≥48dp. No emoji as primary controls. Animation 120–220ms, reduced-motion option and system respect. Haptics and audio off initially.
 
 ## Screen inventory / layout
 | Screen | Main content / interactions |
@@ -54,9 +59,9 @@ Typography: system Roboto/available Latin; Tajawal Arabic if OFL license bundled
 │ │     square 9×9 board    │ │
 │ │ thick 3×3 separators    │ │
 │ └─────────────────────────┘ │
-│ Undo Redo Erase Notes Hint   │
+│ Undo   Redo   Notes   Hint   │
 │  1  2  3  4  5              │
-│  6  7  8  9                 │
+│  6  7  8  9  Erase          │
 │        [optional note]      │
 └─────────────────────────────┘
 ```

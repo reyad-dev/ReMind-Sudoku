@@ -83,6 +83,7 @@ fun StroopMiniScreen() {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                 StroopColor.entries.forEach { color ->
                     Button(
+                        shape = MaterialTheme.shapes.medium,
                         onClick = { answers.add(color) },
                         modifier = Modifier.weight(1f),
                     ) {
@@ -103,7 +104,7 @@ fun StroopMiniScreen() {
                 style = MaterialTheme.typography.titleMedium,
             )
         }
-        OutlinedButton(onClick = { seed += 19L }) { Text(stringResource(R.string.games_new_round)) }
+        OutlinedButton(shape = MaterialTheme.shapes.medium, onClick = { seed += 19L }) { Text(stringResource(R.string.games_new_round)) }
     }
 }
 
@@ -122,6 +123,7 @@ fun NumberHuntMiniScreen() {
                     val value = puzzle.grid[idx]
                     val cleared = value < state.nextExpected
                     OutlinedButton(
+                        shape = MaterialTheme.shapes.medium,
                         onClick = { state = state.tapCell(idx) },
                         enabled = !cleared && !state.completed,
                         modifier = Modifier.weight(1f),
@@ -134,7 +136,7 @@ fun NumberHuntMiniScreen() {
         if (state.completed) {
             Text(stringResource(R.string.hunt_done), color = MaterialTheme.colorScheme.primary)
         }
-        OutlinedButton(onClick = { seed += 23L }) { Text(stringResource(R.string.games_new_round)) }
+        OutlinedButton(shape = MaterialTheme.shapes.medium, onClick = { seed += 23L }) { Text(stringResource(R.string.games_new_round)) }
     }
 }
 
@@ -160,10 +162,10 @@ fun SelectiveAttentionMiniScreen() {
                 }
             }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                Button(onClick = { responses.add(true) }, modifier = Modifier.weight(1f)) {
+                Button(shape = MaterialTheme.shapes.medium, onClick = { responses.add(true) }, modifier = Modifier.weight(1f)) {
                     Text(stringResource(R.string.sa_hit_btn))
                 }
-                OutlinedButton(onClick = { responses.add(false) }, modifier = Modifier.weight(1f)) {
+                OutlinedButton(shape = MaterialTheme.shapes.medium, onClick = { responses.add(false) }, modifier = Modifier.weight(1f)) {
                     Text(stringResource(R.string.sa_skip_label))
                 }
             }
@@ -180,7 +182,7 @@ fun SelectiveAttentionMiniScreen() {
                 style = MaterialTheme.typography.titleMedium,
             )
         }
-        OutlinedButton(onClick = { seed += 29L }) { Text(stringResource(R.string.games_new_round)) }
+        OutlinedButton(shape = MaterialTheme.shapes.medium, onClick = { seed += 29L }) { Text(stringResource(R.string.games_new_round)) }
     }
 }
 
@@ -218,7 +220,7 @@ fun MentalRotationMiniScreen() {
                 color = if (ok) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
             )
         }
-        OutlinedButton(onClick = { seed += 31L }) { Text(stringResource(R.string.games_new_round)) }
+        OutlinedButton(shape = MaterialTheme.shapes.medium, onClick = { seed += 31L }) { Text(stringResource(R.string.games_new_round)) }
     }
 }
 

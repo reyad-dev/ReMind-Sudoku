@@ -71,6 +71,7 @@ fun CodeBreakerMiniScreen() {
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs), modifier = Modifier.fillMaxWidth()) {
             (0..5).forEach { digit ->
                 OutlinedButton(
+                    shape = MaterialTheme.shapes.medium,
                     onClick = { if (draft.size < 4 && !solved) draft = draft + digit },
                     modifier = Modifier.weight(1f),
                 ) {
@@ -87,8 +88,8 @@ fun CodeBreakerMiniScreen() {
                     draft = emptyList()
                 },
             ) { Text(stringResource(R.string.games_submit)) }
-            OutlinedButton(onClick = { draft = emptyList() }) { Text(stringResource(R.string.games_clear)) }
-            OutlinedButton(onClick = { seed += 7L }) { Text(stringResource(R.string.games_new_round)) }
+            OutlinedButton(shape = MaterialTheme.shapes.medium, onClick = { draft = emptyList() }) { Text(stringResource(R.string.games_clear)) }
+            OutlinedButton(shape = MaterialTheme.shapes.medium, onClick = { seed += 7L }) { Text(stringResource(R.string.games_new_round)) }
         }
         if (solved) {
             Text(stringResource(R.string.cb_solved), color = MaterialTheme.colorScheme.primary)
@@ -176,13 +177,13 @@ fun HanoiMiniScreen() {
             Text(stringResource(R.string.hanoi_solved), color = MaterialTheme.colorScheme.primary)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            OutlinedButton(onClick = {
+            OutlinedButton(shape = MaterialTheme.shapes.medium, onClick = {
                 val res = engine.reduce(state, HanoiAction.Undo)
                 if (res is ActionResult.Accepted) state = res.state
                 selectedPeg = null
                 errorFlag = false
             }) { Text(stringResource(R.string.game_undo)) }
-            Button(onClick = {
+            Button(shape = MaterialTheme.shapes.medium, onClick = {
                 state = engine.initial(HanoiPuzzle(diskCount = 3, difficultyId = "EASY", seed = 1L), defaultRules)
                 selectedPeg = null
                 errorFlag = false
@@ -220,7 +221,7 @@ fun MentalMathMiniScreen() {
             modifier = Modifier.fillMaxWidth(),
         )
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            Button(onClick = {
+            Button(shape = MaterialTheme.shapes.medium, onClick = {
                 val n = input.trim().toIntOrNull()
                 if (n != null) {
                     val ok = problem.checkAnswer(Rational.of(n))
@@ -229,7 +230,7 @@ fun MentalMathMiniScreen() {
                     if (ok) correct++
                 }
             }) { Text(stringResource(R.string.games_submit)) }
-            OutlinedButton(onClick = { seed += 13L }) { Text(stringResource(R.string.games_new_round)) }
+            OutlinedButton(shape = MaterialTheme.shapes.medium, onClick = { seed += 13L }) { Text(stringResource(R.string.games_new_round)) }
         }
         feedback?.let { ok ->
             Text(
@@ -268,11 +269,11 @@ fun NumberSequencesMiniScreen() {
             modifier = Modifier.fillMaxWidth(),
         )
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            Button(onClick = {
+            Button(shape = MaterialTheme.shapes.medium, onClick = {
                 val n = input.trim().toLongOrNull()
                 if (n != null) feedback = (n == seq.expectedNext)
             }) { Text(stringResource(R.string.games_submit)) }
-            OutlinedButton(onClick = { seed += 17L }) { Text(stringResource(R.string.games_new_round)) }
+            OutlinedButton(shape = MaterialTheme.shapes.medium, onClick = { seed += 17L }) { Text(stringResource(R.string.games_new_round)) }
         }
         feedback?.let { ok ->
             Text(
