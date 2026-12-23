@@ -867,7 +867,7 @@ private fun buildFocusHint(step: Step, isAr: Boolean, digitStyle: DigitStyle): S
     return when {
         targetUnit != null -> {
             val u = formatUnit(targetUnit, isAr, digitStyle)
-            if (isAr) "ركّز في $u — هنا هتلاقي الخطوة المنطقية الجاية."
+            if (isAr) "ركّز في $u: الخطوة المنطقية التالية هنا."
             else "Focus on $u — the next logical deduction is here."
         }
         placement != null -> {
@@ -911,7 +911,7 @@ internal fun buildDetailedHintExplanation(
             Technique.HIDDEN_SINGLE -> {
                 val u = unitLabel ?: if (isAr) "الوحدة" else "this unit"
                 if (isAr) {
-                    "ضع الرقم $d في $coord.\nالسبب ($techName): داخل $u، دي الخلية الفاضية الوحيدة اللي يقدر الرقم $d يتحط فيها بدون تعارض مع باقي الأرقام."
+                    "ضع الرقم $d في $coord.\nالسبب ($techName): داخل $u، هذه هي الخلية الفارغة الوحيدة التي تقبل الرقم $d بدون تعارض مع باقي الأرقام."
                 } else {
                     "Place $d in $coord.\nWhy ($techName): Inside $u, this is the only empty cell where $d can legally fit without conflicting with existing digits."
                 }

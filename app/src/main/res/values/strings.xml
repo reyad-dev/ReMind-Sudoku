@@ -109,7 +109,6 @@
     <string name="games_new_round">New round</string>
     <string name="games_submit">Check</string>
     <string name="games_clear">Clear</string>
-    <string name="games_score_format">Score: %1$d / %2$d</string>
     <string name="games_correct">Correct!</string>
     <string name="games_incorrect">Not quite — try again.</string>
     <string name="game_code_breaker">Code Breaker</string>
@@ -184,7 +183,6 @@
     <string name="game_futoshiki">Futoshiki</string>
     <string name="game_futoshiki_desc">Fill the Latin grid while obeying every inequality sign.</string>
     <string name="futo_solved">Futoshiki solved!</string>
-    <string name="futo_constraints_title">Inequalities</string>
     <string name="game_target_number">Target Number</string>
     <string name="game_target_number_desc">Combine the given numbers with +, −, ×, ÷ to reach the target.</string>
     <string name="tn_target_format">Target: %1$d</string>
@@ -245,7 +243,7 @@
     <string name="soko_solved">All crates on goals!</string>
     <string name="game_route_planning">Route Planning</string>
     <string name="game_route_planning_desc">Build a shortest valid path while avoiding blocked nodes.</string>
-    <string name="rp_prompt_format">Start: N%1$d → Goal: N%2$d (Best cost: %3$d)</string>
+    <string name="rp_prompt_format">Start: %1$d, goal: %2$d (best cost: %3$d)</string>
     <string name="rp_blocked_format">Blocked: %1$s</string>
     <string name="rp_path_format">Path: %1$s</string>
     <string name="rp_optimal">Optimal route found!</string>
@@ -265,11 +263,10 @@
     <string name="sr_sides_format">%1$d sides · fill %2$d · %3$d°</string>
     <string name="game_mixed_logic">Mixed Logic Challenge</string>
     <string name="game_mixed_logic_desc">A short set of mixed tasks, one after another.</string>
-    <string name="ml_progress_format">Completed: %1$d / %2$d · Total: %3$ds</string>
-    <string name="ml_mark_done">Mark Done</string>
+    <string name="ml_progress_format">Done today: %1$d of %2$d</string>
     <string name="ml_completed">Completed</string>
     <string name="ml_all_done">All challenge components completed!</string>
-    <string name="ml_no_fake_iq">Tracked per component only — no composite IQ or fabricated score.</string>
+    <string name="ml_no_fake_iq">A part counts as done once you finish its game today. There is no IQ score.</string>
     <string name="nav_training">Training</string>
     <string name="training_title">Training &amp; Academy</string>
     <string name="training_subtitle">Pick how long you have, then play through the plan.</string>
@@ -296,4 +293,37 @@
     <string name="soko_cd_crate">Crate</string>
     <string name="soko_cd_crate_done">Crate on goal</string>
     <string name="soko_cd_goal">Goal</string>
+    <string name="settings_language">Language</string>
+    <string name="language_system">Device language</string>
+    <string name="games_next">Next</string>
+    <string name="games_quiz_format">Answered %1$d of %2$d, %3$d correct</string>
+    <string name="cb_lost_format">Out of guesses. The code was %1$s.</string>
+    <string name="tn_use_all">Use every given number exactly once.</string>
+    <string name="rp_edge_format">From %1$d to %2$d, cost %3$d</string>
+    <string name="cp_path_format">Path %1$d</string>
+    <string name="futo_left_less">Left is less than right</string>
+    <string name="futo_left_greater">Left is greater than right</string>
+    <string name="futo_above_less">Above is less than below</string>
+    <string name="futo_above_greater">Above is greater than below</string>
+    <string name="cell_cd">Row %1$d column %2$d, %3$s</string>
+    <string name="cell_empty">empty</string>
+    <string name="cell_filled">filled</string>
+    <string name="cell_crossed">crossed out</string>
+    <string name="cell_target">target</string>
+    <string name="cell_missed">missed target</string>
+    <string name="cell_wrong">not a target</string>
+    <string name="cell_selected">selected</string>
+    <string name="cage_cd">cage %1$s, %2$s</string>
+    <string name="mark_unknown">not marked</string>
+    <string name="mark_yes">match</string>
+    <string name="mark_no">no match</string>
+    <string name="training_progress_format">Done today: %1$d of %2$d</string>
+    <string name="training_reason_new">new to you</string>
+    <string name="training_reason_review">due for review</string>
+    <string name="language_arabic" translatable="false">العربية</string>
+    <string name="language_english" translatable="false">English</string>
+    <plurals name="training_reason_played">
+        <item quantity="one">played %1$d time</item>
+        <item quantity="other">played %1$d times</item>
+    </plurals>
 </resources>

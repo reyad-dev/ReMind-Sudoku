@@ -5,8 +5,8 @@
 | App name | ReMind (Arabic: ريمايند) | Owner decision 2026-12-22, ADR-003; store/trademark availability unverified |
 | Package ID | `com.reyad.remind` | Provisional; confirm ownership before Play release |
 | Themes | Light on first run; Light/Dark/System in settings | Confirmed user requirement |
-| Design | Indigo/teal neutral, Tajawal Arabic if bundled legally, system Latin | Proposed; approve at M1 visual review |
-| Languages | Device locale if Arabic, otherwise English; explicit switch | Proposed; both required |
+| Design | Petrol/saffron cell identity; Tajawal (OFL, bundled) for Arabic and Latin | Accepted by owner 2026-12-23, ADR-005 and ADR-006 |
+| Languages | Arabic on first run; Arabic/English/Device in settings | Owner asked for Arabic 2026-12-23, ADR-006 |
 | Network | No INTERNET in merged release manifest, no cloud | Baseline |
 | Business model | Free, no ads, no subscription, no IAP | Baseline from prior scope; revisit only explicitly |
 | Min SDK | 26 (Android 8) | Verified against selected libraries, ADR-004 |

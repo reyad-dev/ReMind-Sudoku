@@ -29,16 +29,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.reyad.remind.R
 import com.reyad.remind.core.designsystem.Spacing
-import com.reyad.remind.core.gameapi.GameCategory
-import com.reyad.remind.core.model.GameId
 import com.reyad.remind.engine.mindgames.adaptive.PlannerInputGame
+import com.reyad.remind.engine.mindgames.adaptive.PracticeHistory
+import com.reyad.remind.engine.mindgames.adaptive.PracticeRecord
+import com.reyad.remind.engine.mindgames.adaptive.WorkoutBlock
 import com.reyad.remind.engine.mindgames.adaptive.WorkoutBlockKind
 import com.reyad.remind.engine.mindgames.adaptive.WorkoutDuration
 import com.reyad.remind.engine.mindgames.adaptive.WorkoutPlanner
@@ -50,7 +53,7 @@ import com.reyad.remind.ui.labelRes
 import java.time.LocalDate
 
 @Composable
-fun TrainingHubScreen(onOpenGame: (MiniGameId) -> Unit) {
+fun TrainingHubScreen(viewModel: MindGamesViewModel, onOpenGame: (MiniGameId) -> Unit) {
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
 
     Column(
@@ -87,7 +90,8 @@ fun TrainingHubScreen(onOpenGame: (MiniGameId) -> Unit) {
         }
 
         if (selectedTab == 0) {
-            WorkoutPlannerSection(onOpenGame)
+            val history by viewModel.history.collectAsStateWithLifecycle()
+            history?.let { WorkoutPlannerSection(it, viewModel.today(), onOpenGame) }
         } else {
             SudokuAcademySection()
         }
@@ -95,26 +99,26 @@ fun TrainingHubScreen(onOpenGame: (MiniGameId) -> Unit) {
 }
 
 @Composable
-private fun WorkoutPlannerSection(onOpenGame: (MiniGameId) -> Unit) {
-    var selectedDuration by remember { mutableStateOf(WorkoutDuration.STANDARD_30) }
-    val samplePool = remember {
-        listOf(
-            PlannerInputGame(GameId("mental_math"), GameCategory.CALCULATION, practiceCount = 2, isDueReview = false, isHighEffort = false, nextFingerprint = "fp-mm"),
-            PlannerInputGame(GameId("code_breaker"), GameCategory.DEDUCTION, practiceCount = 1, isDueReview = true, isHighEffort = false, nextFingerprint = "fp-cb"),
-            PlannerInputGame(GameId("logic_grid"), GameCategory.LOGIC, practiceCount = 0, isDueReview = false, isHighEffort = true, nextFingerprint = "fp-lg"),
-            PlannerInputGame(GameId("memory_matrix"), GameCategory.MEMORY, practiceCount = 1, isDueReview = true, isHighEffort = false, nextFingerprint = "fp-mem"),
-            PlannerInputGame(GameId("route_planning"), GameCategory.PLANNING, practiceCount = 0, isDueReview = false, isHighEffort = true, nextFingerprint = "fp-rp"),
-        )
+private fun WorkoutPlannerSection(
+    history: List<PracticeRecord>,
+    today: LocalDate,
+    onOpenGame: (MiniGameId) -> Unit,
+) {
+    var selectedDuration by rememberSaveable { mutableStateOf(WorkoutDuration.STANDARD_30) }
+    val pool = remember(history, today) {
+        trainingPool(PracticeHistory.summarize(history, today.toEpochDay()), today.toEpochDay())
     }
-    val today = remember { LocalDate.now().toString() }
-    val plan = remember(selectedDuration, today) {
+    val plan = remember(selectedDuration, today, pool) {
         WorkoutPlanner.plan(
-            localDate = today,
+            localDate = today.toString(),
             revision = 1,
             duration = selectedDuration,
-            availableGames = samplePool,
+            availableGames = pool,
         )
     }
+
+    val doneToday = remember(history, today) { history.gamesFinishedOn(today.toEpochDay()) }
+    val planned = plan.blocks.mapNotNull { it.miniGame() }
 
     val digitStyle = LocalDigitStyle.current
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
@@ -133,13 +137,20 @@ private fun WorkoutPlannerSection(onOpenGame: (MiniGameId) -> Unit) {
             style = MaterialTheme.typography.titleMedium,
         )
         Text(
+            digitStyle.format(
+                stringResource(R.string.training_progress_format, planned.count { it in doneToday }, planned.size),
+            ),
+            style = MaterialTheme.typography.bodyLarge,
+        )
+        Text(
             stringResource(R.string.training_honest_note),
-            style = MaterialTheme.typography.bodySmall,
+            style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
         ListPanel(plan.blocks) { block ->
-            val game = block.gameId?.let { id -> MiniGameId.entries.firstOrNull { it.name.equals(id.value, ignoreCase = true) } }
+            val game = block.miniGame()
+            val done = game != null && game in doneToday
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -157,15 +168,23 @@ private fun WorkoutPlannerSection(onOpenGame: (MiniGameId) -> Unit) {
                     )
                     if (game != null) {
                         Text(
-                            stringResource(block.kind.labelRes()),
+                            digitStyle.format(
+                                stringResource(block.kind.labelRes()) + " – " +
+                                    recommendationReason(pool.first { it.gameId == game.gameId }),
+                            ),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 }
                 Text(
-                    digitStyle.format(stringResource(R.string.training_duration_format, block.durationMinutes)),
+                    if (done) {
+                        stringResource(R.string.ml_completed)
+                    } else {
+                        digitStyle.format(stringResource(R.string.training_duration_format, block.durationMinutes))
+                    },
                     style = MaterialTheme.typography.titleMedium,
+                    color = if (done) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                 )
                 if (game != null) {
                     Icon(
@@ -178,6 +197,17 @@ private fun WorkoutPlannerSection(onOpenGame: (MiniGameId) -> Unit) {
             }
         }
     }
+}
+
+private fun WorkoutBlock.miniGame(): MiniGameId? =
+    gameId?.let { id -> MiniGameId.entries.firstOrNull { it.gameId == id } }
+
+/** Says in plain words why the planner picked this game (docs/07). */
+@Composable
+private fun recommendationReason(game: PlannerInputGame): String = when {
+    game.practiceCount == 0 -> stringResource(R.string.training_reason_new)
+    game.isDueReview -> stringResource(R.string.training_reason_review)
+    else -> pluralStringResource(R.plurals.training_reason_played, game.practiceCount, game.practiceCount)
 }
 
 @StringRes

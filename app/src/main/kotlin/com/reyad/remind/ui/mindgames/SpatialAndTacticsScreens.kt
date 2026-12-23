@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -32,13 +31,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.reyad.remind.R
@@ -86,6 +85,11 @@ private fun ChessPiece.symbol(): String = when (color) {
     }
 }
 
+// Fixed in both themes: outlined and solid pieces only read as white and black in dark ink on a light board.
+private val LightSquare = Color(0xFFF1F6F4)
+private val DarkSquare = Color(0xFFA9C7C0)
+private val PieceInk = Color(0xFF10201E)
+
 @Composable
 fun ChessTacticsMiniScreen() {
     val startPos = remember { ChessTacticsEngine.builtInMateInOne() }
@@ -93,6 +97,10 @@ fun ChessTacticsMiniScreen() {
     var selectedSquare by remember { mutableStateOf<ChessSquare?>(null) }
     var solved by remember { mutableStateOf(false) }
     var wrongAttempt by remember { mutableStateOf(false) }
+
+    var round by remember { mutableIntStateOf(0) }
+    var wrongTries by remember(round) { mutableIntStateOf(0) }
+    ReportRound(round = round, outcome = if (solved) RoundOutcome.solved(wrongTries) else null)
 
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         Text(stringResource(R.string.chess_prompt), style = MaterialTheme.typography.bodyLarge)
@@ -110,9 +118,9 @@ fun ChessTacticsMiniScreen() {
                             val isLight = (file + rank) % 2 == 1
                             val isSel = selectedSquare == sq
                             val bg = when {
-                                isSel -> MaterialTheme.colorScheme.primaryContainer
-                                isLight -> MaterialTheme.colorScheme.surfaceContainerLow
-                                else -> MaterialTheme.colorScheme.surfaceContainerHigh
+                                isSel -> LocalBrandColors.current.highlight
+                                isLight -> LightSquare
+                                else -> DarkSquare
                             }
                             Surface(
                                 modifier = Modifier
@@ -135,6 +143,7 @@ fun ChessTacticsMiniScreen() {
                                                 wrongAttempt = false
                                             } else {
                                                 wrongAttempt = true
+                                                wrongTries++
                                             }
                                             selectedSquare = null
                                         }
@@ -143,7 +152,7 @@ fun ChessTacticsMiniScreen() {
                                 border = if (isSel) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
-                                    Text(piece?.symbol() ?: "", style = MaterialTheme.typography.titleLarge)
+                                    Text(piece?.symbol() ?: "", style = MaterialTheme.typography.headlineLarge, color = PieceInk)
                                 }
                             }
                         }
@@ -160,7 +169,7 @@ fun ChessTacticsMiniScreen() {
 
         OutlinedButton(
             shape = MaterialTheme.shapes.medium,
-            onClick = { selectedSquare = null; solved = false; wrongAttempt = false },
+            onClick = { selectedSquare = null; solved = false; wrongAttempt = false; round++ },
             modifier = Modifier.heightIn(min = 48.dp),
         ) { Text(stringResource(R.string.games_reset)) }
     }
@@ -200,6 +209,9 @@ fun SlidingCarsMiniScreen() {
             moves++
         }
     }
+
+    var round by remember { mutableIntStateOf(0) }
+    ReportRound(round = round, outcome = if (solved) RoundOutcome.solved() else null)
 
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         Text(stringResource(R.string.sc_moves_format, moves, optimal))
@@ -260,7 +272,7 @@ fun SlidingCarsMiniScreen() {
             }
             OutlinedButton(
                 shape = MaterialTheme.shapes.medium,
-                onClick = { board = initial; moves = 0; selectedId = "X" },
+                onClick = { board = initial; moves = 0; selectedId = "X"; round++ },
                 modifier = Modifier.heightIn(min = 48.dp),
             ) { Text(stringResource(R.string.games_reset)) }
         }
@@ -284,6 +296,9 @@ fun SokobanMiniScreen() {
         state = next
         moves++
     }
+
+    var round by remember { mutableIntStateOf(0) }
+    ReportRound(round = round, outcome = if (solved) RoundOutcome.solved() else null)
 
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         Text(stringResource(R.string.soko_moves_format, moves, best))
@@ -322,7 +337,7 @@ fun SokobanMiniScreen() {
 
         OutlinedButton(
             shape = MaterialTheme.shapes.medium,
-            onClick = { state = SokobanEngine.initialState(map); moves = 0 },
+            onClick = { state = SokobanEngine.initialState(map); moves = 0; round++ },
             modifier = Modifier.heightIn(min = 48.dp),
         ) { Text(stringResource(R.string.games_reset)) }
     }
@@ -393,15 +408,22 @@ fun RoutePlanningMiniScreen() {
     var path by remember { mutableStateOf(listOf(graph.start)) }
     var checked by remember { mutableStateOf<Boolean?>(null) }
 
+    var round by remember { mutableIntStateOf(0) }
+    var wrongTries by remember(round) { mutableIntStateOf(0) }
+    ReportRound(round = round, outcome = if (checked == true) RoundOutcome.solved(wrongTries) else null)
+
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-        Text(stringResource(R.string.rp_prompt_format, graph.start, graph.goal, bestCost))
-        Text(stringResource(R.string.rp_blocked_format, graph.blockedNodes.joinToString(", ") { "N$it" }), color = MaterialTheme.colorScheme.error)
-        Text(stringResource(R.string.rp_path_format, path.joinToString(" → ") { "N$it" }), style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(R.string.rp_prompt_format, graph.start + 1, graph.goal + 1, bestCost))
+        Text(stringResource(R.string.rp_blocked_format, graph.blockedNodes.joinToString(", ") { "${it + 1}" }), color = MaterialTheme.colorScheme.error)
+        Text(stringResource(R.string.rp_path_format, "\u2066" + path.joinToString(" → ") { "${it + 1}" } + "\u2069"), style = MaterialTheme.typography.titleMedium)
 
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(Spacing.sm), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 graph.edges.forEach { e ->
-                    Text("N${e.from} → N${e.to}  (cost ${e.weight})", style = MaterialTheme.typography.bodySmall)
+                    Text(
+                        stringResource(R.string.rp_edge_format, e.from + 1, e.to + 1, e.weight),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
                 }
             }
         }
@@ -409,10 +431,11 @@ fun RoutePlanningMiniScreen() {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
             (0 until graph.nodeCount).forEach { node ->
                 OutlinedButton(
-                    enabled = node !in graph.blockedNodes && node != path.last(),
+                    shape = MaterialTheme.shapes.medium,
+                    enabled = node !in graph.blockedNodes && node != path.last() && checked != true,
                     onClick = { path = path + node; checked = null },
                     modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                ) { Text("N$node") }
+                ) { Text("${node + 1}") }
             }
         }
 
@@ -427,12 +450,17 @@ fun RoutePlanningMiniScreen() {
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             Button(
                 shape = MaterialTheme.shapes.medium,
-                onClick = { checked = RoutePlanningEngine.isOptimalRoute(graph, path) },
+                enabled = checked != true,
+                onClick = {
+                    val optimal = RoutePlanningEngine.isOptimalRoute(graph, path)
+                    checked = optimal
+                    if (!optimal) wrongTries++
+                },
                 modifier = Modifier.heightIn(min = 48.dp),
             ) { Text(stringResource(R.string.games_submit)) }
             OutlinedButton(
                 shape = MaterialTheme.shapes.medium,
-                onClick = { path = listOf(graph.start); checked = null },
+                onClick = { path = listOf(graph.start); checked = null; round++ },
                 modifier = Modifier.heightIn(min = 48.dp),
             ) { Text(stringResource(R.string.games_reset)) }
         }
@@ -447,8 +475,9 @@ fun TangramMiniScreen() {
     var placements by remember {
         mutableStateOf(
             listOf(
-                TangramPlacement("L", offsetX = 0, offsetY = 0, rotationSteps = 0),
-                TangramPlacement("I", offsetX = 1, offsetY = 0, rotationSteps = 0),
+                // Both pieces start turned and stacked, so the player has to rotate and move them.
+                TangramPlacement("L", offsetX = 0, offsetY = 0, rotationSteps = 1),
+                TangramPlacement("I", offsetX = 0, offsetY = 0, rotationSteps = 2),
             ),
         )
     }
@@ -468,6 +497,8 @@ fun TangramMiniScreen() {
     fun updateActive(transform: (TangramPlacement) -> TangramPlacement) {
         placements = placements.mapIndexed { i, p -> if (i == activeIdx) transform(p) else p }
     }
+
+    ReportRound(round = Unit, outcome = if (solved) RoundOutcome.solved() else null)
 
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
@@ -541,6 +572,9 @@ fun ConnectPathsMiniScreen() {
     }
     val solved = ConnectPathsEngine.isValidSolution(puzzle, paths)
 
+    var round by remember { mutableIntStateOf(0) }
+    ReportRound(round = round, outcome = if (solved) RoundOutcome.solved() else null)
+
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         Text(stringResource(R.string.cp_active_color_format, activeColor))
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
@@ -548,7 +582,7 @@ fun ConnectPathsMiniScreen() {
                 FilterChip(
                     selected = activeColor == ep.colorId,
                     onClick = { activeColor = ep.colorId },
-                    label = { Text("Path ${ep.colorId}") },
+                    label = { Text(stringResource(R.string.cp_path_format, ep.colorId)) },
                 )
             }
         }
@@ -608,7 +642,7 @@ fun ConnectPathsMiniScreen() {
 
         OutlinedButton(
             shape = MaterialTheme.shapes.medium,
-            onClick = { paths = puzzle.endpoints.associate { it.colorId to listOf(it.a) } },
+            onClick = { paths = puzzle.endpoints.associate { it.colorId to listOf(it.a) }; round++ },
             modifier = Modifier.heightIn(min = 48.dp),
         ) { Text(stringResource(R.string.games_reset)) }
     }

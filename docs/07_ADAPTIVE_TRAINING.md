@@ -14,6 +14,10 @@ Maintain per game/ruleset/mode current tier 1..enabledMax and rolling last 5 eli
 ## Workout planner
 Durations 15/30/60 minutes user-chosen, suggested active budgets not forced. 15: warmup 2, logic 5, memory 3, planning 3, mixed 2. 30: 3/10/5/7/5. 60: 5/20/10/15/10. If no enabled game for a skill, replace with verified alternate or omit, explain; do not show fake exercise. Prefer due review and least-practiced skill, include one new task per plan, avoid same fingerprint and consecutive high effort. Deterministic order from day/plan revision; resume persisted progress. User can skip, stop, take break, replan. Review mastered strategy after 1/3/7/14 days; if wrong, repeat after 1 day; local due date no notifications initially.
 
+Planner v2: warmup also draws on attention games. The plan uses results from before today, so it stays put while the user works through it; a block is done once its game is finished today. A round passes when completed with at least 80% correct; the last round of a day decides that day, and an early success does not lengthen the review interval.
+
+Stored rounds: trial games store every scored trial, single questions are stored in rounds of five, and a puzzle stores one decision with wrong tries as mistakes. Unfinished rounds are not stored. The mixed challenge stores nothing itself.
+
 ## Assessment and reporting
 Optional weekly re-evaluation using unseen reserved equivalent tasks at same frozen difficulty/settings, ≥5 samples each baseline/follow-up; separate no-hint mode, no solution feedback until item ends. Compare median accuracy (percentage-point change), completion and median time, show n, dates and rule versions. If different difficulty/version/accessibility or insufficient samples, mark non-comparable. Same performance on new tasks suggests practice generalization within app, not proof of general intelligence. Never generate fake charts. Include long-term retention via optional 7/14-day delayed tasks. No statistical significance claim from personal samples. Reset/delete all local history; export optional. Scoring versioned; migration keeps historical semantics.
 

@@ -30,7 +30,7 @@ public sealed interface LogicClue {
         override val templateKey: String = "lg_direct_pos"
         override fun isSatisfied(assignment: List<IntArray>): Boolean = assignment[0][item] == value
         override fun format(labels: LogicGridLabels, isArabic: Boolean): String =
-            if (isArabic) "${labels.item(item)} مرتبط بـ ${labels.value(value)}."
+            if (isArabic) "لون ${labels.item(item, true)} هو ${labels.value(value, true)}."
             else "${labels.item(item)} is paired with ${labels.value(value)}."
     }
 
@@ -38,7 +38,7 @@ public sealed interface LogicClue {
         override val templateKey: String = "lg_direct_neg"
         override fun isSatisfied(assignment: List<IntArray>): Boolean = assignment[0][item] != value
         override fun format(labels: LogicGridLabels, isArabic: Boolean): String =
-            if (isArabic) "${labels.item(item)} ليس مرتبطًا بـ ${labels.value(value)}."
+            if (isArabic) "لون ${labels.item(item, true)} ليس ${labels.value(value, true)}."
             else "${labels.item(item)} is not paired with ${labels.value(value)}."
     }
 
@@ -46,7 +46,7 @@ public sealed interface LogicClue {
         override val templateKey: String = "lg_diff"
         override fun isSatisfied(assignment: List<IntArray>): Boolean = assignment[0][itemA] != assignment[0][itemB]
         override fun format(labels: LogicGridLabels, isArabic: Boolean): String =
-            if (isArabic) "${labels.item(itemA)} و${labels.item(itemB)} ليس لهما نفس القيمة."
+            if (isArabic) "لون ${labels.item(itemA, true)} يختلف عن لون ${labels.item(itemB, true)}."
             else "${labels.item(itemA)} and ${labels.item(itemB)} have different values."
     }
 }

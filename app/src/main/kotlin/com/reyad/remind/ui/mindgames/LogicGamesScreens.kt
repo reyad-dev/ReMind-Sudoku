@@ -1,20 +1,24 @@
 package com.reyad.remind.ui.mindgames
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -23,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import com.reyad.remind.R
 import com.reyad.remind.core.designsystem.Spacing
 import com.reyad.remind.core.gameapi.ActionResult
@@ -40,10 +45,11 @@ import com.reyad.remind.engine.mindgames.extended.SequenceRuleFamily
 import com.reyad.remind.engine.mindgames.hanoi.HanoiAction
 import com.reyad.remind.engine.mindgames.hanoi.HanoiEngine
 import com.reyad.remind.engine.mindgames.hanoi.HanoiPuzzle
+import com.reyad.remind.ui.MoveRow
 
 @Composable
 fun CodeBreakerMiniScreen() {
-    var seed by remember { mutableLongStateOf(101L) }
+    var seed by rememberRoundSeed()
     val secret = remember(seed) {
         val rng = SeededRandom(seed)
         List(4) { rng.nextInt(6) }
@@ -53,26 +59,39 @@ fun CodeBreakerMiniScreen() {
     val maxGuesses = 10
     val solved = history.lastOrNull()?.feedback?.exact == 4
 
+    val lost = !solved && history.size >= maxGuesses
+
+    ReportRound(
+        round = seed,
+        outcome = when {
+            solved -> RoundOutcome.solved(mistakes = history.size - 1)
+            lost -> RoundOutcome(completed = false, attempts = 1, correct = 0, mistakes = history.size)
+            else -> null
+        },
+    )
+
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         Text(stringResource(R.string.cb_remaining_format, (maxGuesses - history.size).coerceAtLeast(0)))
-        Card(modifier = Modifier.fillMaxWidth()) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(Spacing.md),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-            ) {
-                repeat(4) { idx ->
-                    Text(
-                        draft.getOrNull(idx)?.toString() ?: "—",
-                        style = MaterialTheme.typography.headlineMedium,
-                    )
+        LeftToRight {
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(Spacing.md),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                ) {
+                    repeat(4) { idx ->
+                        Text(
+                            draft.getOrNull(idx)?.toString() ?: "—",
+                            style = MaterialTheme.typography.headlineMedium,
+                        )
+                    }
                 }
             }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs), modifier = Modifier.fillMaxWidth()) {
+        MoveRow {
             (0..5).forEach { digit ->
                 OutlinedButton(
                     shape = MaterialTheme.shapes.medium,
-                    onClick = { if (draft.size < 4 && !solved) draft = draft + digit },
+                    onClick = { if (draft.size < 4 && !solved && !lost) draft = draft + digit },
                     modifier = Modifier.weight(1f),
                 ) {
                     Text(digit.toString())
@@ -81,6 +100,7 @@ fun CodeBreakerMiniScreen() {
         }
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             Button(
+                shape = MaterialTheme.shapes.medium,
                 enabled = draft.size == 4 && !solved && history.size < maxGuesses,
                 onClick = {
                     val fb = CodeBreakerOracle.evaluate(secret, draft)
@@ -94,13 +114,20 @@ fun CodeBreakerMiniScreen() {
         if (solved) {
             Text(stringResource(R.string.cb_solved), color = MaterialTheme.colorScheme.primary)
         }
+        if (lost) {
+            Text(
+                stringResource(R.string.cb_lost_format, "\u2066" + secret.joinToString(" ") + "\u2069"),
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
+
         history.asReversed().forEach { rec ->
             Card(modifier = Modifier.fillMaxWidth()) {
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(Spacing.sm),
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    Text(rec.guess.joinToString(" "), style = MaterialTheme.typography.titleMedium)
+                    LeftToRight { Text(rec.guess.joinToString(" "), style = MaterialTheme.typography.titleMedium) }
                     Text(stringResource(R.string.cb_feedback_format, rec.feedback.exact, rec.feedback.misplaced))
                 }
             }
@@ -126,9 +153,16 @@ fun HanoiMiniScreen() {
     var selectedPeg by remember { mutableStateOf<Int?>(null) }
     var errorFlag by remember { mutableStateOf(false) }
 
+    var round by remember { mutableIntStateOf(0) }
+    var illegalMoves by remember(round) { mutableIntStateOf(0) }
+    ReportRound(
+        round = round,
+        outcome = if (state.outcome == Outcome.COMPLETED) RoundOutcome.solved(illegalMoves) else null,
+    )
+
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         Text(stringResource(R.string.hanoi_moves_format, state.moveCount, state.puzzle.optimalMoves))
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+        MoveRow {
             (0..2).forEach { peg ->
                 val isSelected = selectedPeg == peg
                 Card(
@@ -145,12 +179,16 @@ fun HanoiMiniScreen() {
                                     state = res.state
                                     errorFlag = false
                                 }
-                                else -> errorFlag = true
+                                else -> {
+                                    errorFlag = true
+                                    illegalMoves++
+                                }
                             }
                             selectedPeg = null
                         }
                     },
                     modifier = Modifier.weight(1f),
+                    border = if (isSelected) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
                 ) {
                     Column(
                         modifier = Modifier.fillMaxWidth().padding(Spacing.md),
@@ -158,13 +196,25 @@ fun HanoiMiniScreen() {
                         verticalArrangement = Arrangement.spacedBy(Spacing.xs),
                     ) {
                         Text(
-                            stringResource(R.string.hanoi_peg_format, peg + 1) + if (isSelected) " *" else "",
+                            stringResource(R.string.hanoi_peg_format, peg + 1),
                             style = MaterialTheme.typography.labelLarge,
                         )
+                        // Empty slots keep every peg the same height, with the disks resting on the base.
                         val disks = state.rods[peg].asReversed()
-                        if (disks.isEmpty()) Text("—")
+                        repeat(state.puzzle.diskCount - disks.size) { Spacer(Modifier.height(28.dp)) }
+                        
                         disks.forEach { d ->
-                            Text("[" + "=".repeat(d) + " $d]", style = MaterialTheme.typography.bodyLarge)
+                            Surface(
+                                modifier = Modifier
+                                    .fillMaxWidth(0.25f + 0.75f * d / state.puzzle.diskCount)
+                                    .height(28.dp),
+                                shape = MaterialTheme.shapes.small,
+                                color = MaterialTheme.colorScheme.primary,
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Text(d.toString(), style = MaterialTheme.typography.labelLarge)
+                                }
+                            }
                         }
                     }
                 }
@@ -187,6 +237,7 @@ fun HanoiMiniScreen() {
                 state = engine.initial(HanoiPuzzle(diskCount = 3, difficultyId = "EASY", seed = 1L), defaultRules)
                 selectedPeg = null
                 errorFlag = false
+                round++
             }) { Text(stringResource(R.string.games_new_round)) }
         }
     }
@@ -194,9 +245,8 @@ fun HanoiMiniScreen() {
 
 @Composable
 fun MentalMathMiniScreen() {
-    var seed by remember { mutableLongStateOf(202L) }
-    var total by remember { mutableIntStateOf(0) }
-    var correct by remember { mutableIntStateOf(0) }
+    var seed by rememberRoundSeed()
+    val tally = rememberQuizTally()
     val problem = remember(seed) {
         val op = MathOp.entries[(seed.toInt().and(Int.MAX_VALUE)) % MathOp.entries.size]
         MentalMathGenerator.generate(op, seed, maxOperand = 12)
@@ -205,13 +255,15 @@ fun MentalMathMiniScreen() {
     var feedback by remember(seed) { mutableStateOf<Boolean?>(null) }
 
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-        Text(stringResource(R.string.games_score_format, correct, total))
-        Card(modifier = Modifier.fillMaxWidth()) {
-            Text(
-                "${problem.left} ${problem.op.symbol} ${problem.right} = ?",
-                style = MaterialTheme.typography.displaySmall,
-                modifier = Modifier.padding(Spacing.lg),
-            )
+        tally.Score()
+        LeftToRight {
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    "${problem.left} ${mathSign(problem.op.symbol.toString())} ${problem.right} = ?",
+                    style = MaterialTheme.typography.displaySmall,
+                    modifier = Modifier.padding(Spacing.lg),
+                )
+            }
         }
         OutlinedTextField(
             value = input,
@@ -221,16 +273,22 @@ fun MentalMathMiniScreen() {
             modifier = Modifier.fillMaxWidth(),
         )
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            Button(shape = MaterialTheme.shapes.medium, onClick = {
+            Button(shape = MaterialTheme.shapes.medium, enabled = feedback == null, onClick = {
                 val n = input.trim().toIntOrNull()
                 if (n != null) {
                     val ok = problem.checkAnswer(Rational.of(n))
                     feedback = ok
-                    total++
-                    if (ok) correct++
+                    tally.answer(ok)
                 }
             }) { Text(stringResource(R.string.games_submit)) }
-            OutlinedButton(shape = MaterialTheme.shapes.medium, onClick = { seed += 13L }) { Text(stringResource(R.string.games_new_round)) }
+            OutlinedButton(
+                shape = MaterialTheme.shapes.medium,
+                enabled = feedback != null,
+                onClick = {
+                    tally.nextQuestion()
+                    seed += 13L
+                },
+            ) { Text(stringResource(R.string.games_next)) }
         }
         feedback?.let { ok ->
             Text(
@@ -244,22 +302,26 @@ fun MentalMathMiniScreen() {
 
 @Composable
 fun NumberSequencesMiniScreen() {
-    var seed by remember { mutableLongStateOf(303L) }
+    var seed by rememberRoundSeed()
     val isAr = LocalConfiguration.current.locales[0].language == "ar"
     val seq = remember(seed) {
         val fam = SequenceRuleFamily.entries[(seed.toInt().and(Int.MAX_VALUE)) % SequenceRuleFamily.entries.size]
         NumberSequenceGenerator.generate(fam, seed)
     }
+    val tally = rememberQuizTally()
     var input by remember(seed) { mutableStateOf("") }
     var feedback by remember(seed) { mutableStateOf<Boolean?>(null) }
 
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-        Card(modifier = Modifier.fillMaxWidth()) {
-            Text(
-                seq.terms.joinToString(", ") + ", ?",
-                style = MaterialTheme.typography.headlineMedium,
-                modifier = Modifier.padding(Spacing.lg),
-            )
+        tally.Score()
+        LeftToRight {
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    seq.terms.joinToString(", ") + ", ?",
+                    style = MaterialTheme.typography.headlineMedium,
+                    modifier = Modifier.padding(Spacing.lg),
+                )
+            }
         }
         OutlinedTextField(
             value = input,
@@ -269,11 +331,22 @@ fun NumberSequencesMiniScreen() {
             modifier = Modifier.fillMaxWidth(),
         )
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            Button(shape = MaterialTheme.shapes.medium, onClick = {
+            Button(shape = MaterialTheme.shapes.medium, enabled = feedback == null, onClick = {
                 val n = input.trim().toLongOrNull()
-                if (n != null) feedback = (n == seq.expectedNext)
+                if (n != null) {
+                    val ok = n == seq.expectedNext
+                    feedback = ok
+                    tally.answer(ok)
+                }
             }) { Text(stringResource(R.string.games_submit)) }
-            OutlinedButton(shape = MaterialTheme.shapes.medium, onClick = { seed += 17L }) { Text(stringResource(R.string.games_new_round)) }
+            OutlinedButton(
+                shape = MaterialTheme.shapes.medium,
+                enabled = feedback != null,
+                onClick = {
+                    tally.nextQuestion()
+                    seed += 17L
+                },
+            ) { Text(stringResource(R.string.games_next)) }
         }
         feedback?.let { ok ->
             Text(

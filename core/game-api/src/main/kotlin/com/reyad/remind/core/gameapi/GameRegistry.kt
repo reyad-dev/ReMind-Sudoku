@@ -10,6 +10,7 @@ public enum class GameCategory {
     MEMORY,
     PLANNING,
     CALCULATION,
+    ATTENTION,
 }
 
 /** Static metadata describing a registered game engine without coupling to UI code. */

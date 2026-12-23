@@ -1,5 +1,7 @@
 package com.reyad.remind.ui
 
+import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -31,12 +33,15 @@ import androidx.compose.ui.unit.dp
 import com.reyad.remind.AppearanceUiState
 import com.reyad.remind.R
 import com.reyad.remind.core.designsystem.Spacing
+import com.reyad.remind.core.model.AppLanguage
 import com.reyad.remind.core.model.DigitStyle
 import com.reyad.remind.core.model.ThemeMode
 
 @Composable
 fun SettingsScreen(
     appearance: AppearanceUiState,
+    language: AppLanguage,
+    onSelectLanguage: (AppLanguage) -> Unit,
     onSelectTheme: (ThemeMode) -> Unit,
     onSelectDigitStyle: (DigitStyle) -> Unit = {},
 ) {
@@ -53,38 +58,21 @@ fun SettingsScreen(
             style = MaterialTheme.typography.displaySmall,
             color = MaterialTheme.colorScheme.onBackground,
         )
-        Text(
-            stringResource(R.string.settings_appearance),
-            modifier = Modifier.semantics { heading() },
-            style = MaterialTheme.typography.titleLarge,
-            color = MaterialTheme.colorScheme.onBackground,
-        )
-        Surface(
-            shape = MaterialTheme.shapes.large,
-            color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        ) {
-            Column(Modifier.selectableGroup()) {
-                ThemeMode.entries.forEach { mode ->
-                    ThemeOption(mode, selected = mode == appearance.themeMode) { onSelectTheme(mode) }
+        SettingsSection(R.string.settings_language) {
+            AppLanguage.entries.forEach { option ->
+                SettingsOption(option.labelRes(), selected = option == language) { onSelectLanguage(option) }
+            }
+        }
+        SettingsSection(R.string.settings_appearance) {
+            ThemeMode.entries.forEach { mode ->
+                SettingsOption(mode.labelRes(), selected = mode == appearance.themeMode, icon = mode.iconRes()) {
+                    onSelectTheme(mode)
                 }
             }
         }
-        Text(
-            stringResource(R.string.settings_digits),
-            modifier = Modifier.semantics { heading() },
-            style = MaterialTheme.typography.titleLarge,
-            color = MaterialTheme.colorScheme.onBackground,
-        )
-        Surface(
-            shape = MaterialTheme.shapes.large,
-            color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        ) {
-            Column(Modifier.selectableGroup()) {
-                DigitStyle.entries.forEach { style ->
-                    DigitOption(style, selected = style == appearance.digitStyle) { onSelectDigitStyle(style) }
-                }
+        SettingsSection(R.string.settings_digits) {
+            DigitStyle.entries.forEach { style ->
+                SettingsOption(style.labelRes(), selected = style == appearance.digitStyle) { onSelectDigitStyle(style) }
             }
         }
         if (appearance.saveFailed) {
@@ -99,11 +87,31 @@ fun SettingsScreen(
 }
 
 @Composable
-private fun DigitOption(style: DigitStyle, selected: Boolean, onClick: () -> Unit) {
-    val label = when (style) {
-        DigitStyle.WESTERN -> R.string.digits_western
-        DigitStyle.EASTERN_ARABIC -> R.string.digits_eastern_arabic
+private fun SettingsSection(@StringRes title: Int, options: @Composable () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+        Text(
+            stringResource(title),
+            modifier = Modifier.semantics { heading() },
+            style = MaterialTheme.typography.titleLarge,
+            color = MaterialTheme.colorScheme.onBackground,
+        )
+        Surface(
+            shape = MaterialTheme.shapes.large,
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        ) {
+            Column(Modifier.selectableGroup()) { options() }
+        }
     }
+}
+
+@Composable
+private fun SettingsOption(
+    @StringRes label: Int,
+    selected: Boolean,
+    @DrawableRes icon: Int? = null,
+    onClick: () -> Unit,
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -113,38 +121,41 @@ private fun DigitOption(style: DigitStyle, selected: Boolean, onClick: () -> Uni
         horizontalArrangement = Arrangement.spacedBy(Spacing.lg),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        if (icon != null) {
+            Icon(
+                painterResource(icon),
+                contentDescription = null,
+                tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
         Text(stringResource(label), modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
         RadioButton(selected = selected, onClick = null)
     }
 }
 
-@Composable
-private fun ThemeOption(mode: ThemeMode, selected: Boolean, onClick: () -> Unit) {
-    val label = when (mode) {
-        ThemeMode.LIGHT -> R.string.theme_light
-        ThemeMode.DARK -> R.string.theme_dark
-        ThemeMode.SYSTEM -> R.string.theme_system
-    }
-    val icon = when (mode) {
-        ThemeMode.LIGHT -> R.drawable.ic_sun
-        ThemeMode.DARK -> R.drawable.ic_moon
-        ThemeMode.SYSTEM -> R.drawable.ic_device
-    }
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 56.dp)
-            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
-            .padding(horizontal = Spacing.lg),
-        horizontalArrangement = Arrangement.spacedBy(Spacing.lg),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(
-            painterResource(icon),
-            contentDescription = null,
-            tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Text(stringResource(label), modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-        RadioButton(selected = selected, onClick = null)
-    }
+@StringRes
+private fun AppLanguage.labelRes(): Int = when (this) {
+    AppLanguage.ARABIC -> R.string.language_arabic
+    AppLanguage.ENGLISH -> R.string.language_english
+    AppLanguage.SYSTEM -> R.string.language_system
+}
+
+@StringRes
+private fun DigitStyle.labelRes(): Int = when (this) {
+    DigitStyle.WESTERN -> R.string.digits_western
+    DigitStyle.EASTERN_ARABIC -> R.string.digits_eastern_arabic
+}
+
+@StringRes
+private fun ThemeMode.labelRes(): Int = when (this) {
+    ThemeMode.LIGHT -> R.string.theme_light
+    ThemeMode.DARK -> R.string.theme_dark
+    ThemeMode.SYSTEM -> R.string.theme_system
+}
+
+@DrawableRes
+private fun ThemeMode.iconRes(): Int = when (this) {
+    ThemeMode.LIGHT -> R.drawable.ic_sun
+    ThemeMode.DARK -> R.drawable.ic_moon
+    ThemeMode.SYSTEM -> R.drawable.ic_device
 }

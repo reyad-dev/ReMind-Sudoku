@@ -184,7 +184,7 @@ class MindGamesEnginesTest {
             (engine.generate(PuzzleRequest("default", 3, "EASY", 123L, 1)) as GenerationResult.Success).puzzle
         }
         assertEquals(1, LogicGridSolver.countSolutions(puzzle.size, puzzle.clues, limit = 2))
-        assertTrue(puzzle.clues.all { it.format(puzzle.labels, isArabic = true).isNotBlank() })
+        assertTrue(puzzle.clues.all { it.format(puzzle.labels, isArabic = true).none { ch -> ch in 'A'..'z' } })
         assertTrue(puzzle.clues.all { it.format(puzzle.labels, isArabic = false).isNotBlank() })
 
         var s = engine.initial(puzzle, defaultRules)

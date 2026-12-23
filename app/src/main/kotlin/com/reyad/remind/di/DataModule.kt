@@ -12,6 +12,7 @@ import androidx.room.Room
 import com.reyad.remind.core.data.DataStoreAppearanceRepository
 import com.reyad.remind.core.data.RoomSessionRepository
 import com.reyad.remind.core.data.SessionRepository
+import com.reyad.remind.core.data.db.MindGameResultDao
 import com.reyad.remind.core.data.db.ReMindDatabase
 import com.reyad.remind.core.gameapi.Clock
 import com.reyad.remind.core.model.AppearanceRepository
@@ -52,6 +53,9 @@ object DataModule {
     @Singleton
     fun sessionRepository(database: ReMindDatabase): SessionRepository =
         RoomSessionRepository(database)
+
+    @Provides
+    fun mindGameResultDao(database: ReMindDatabase): MindGameResultDao = database.mindGameResultDao()
 
     @Provides
     @Singleton

@@ -30,12 +30,12 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
@@ -71,6 +71,7 @@ import com.reyad.remind.engine.mindgames.nonogram.NonogramAction
 import com.reyad.remind.engine.mindgames.nonogram.NonogramCell
 import com.reyad.remind.engine.mindgames.nonogram.NonogramEngine
 import com.reyad.remind.engine.mindgames.nonogram.NonogramState
+import com.reyad.remind.ui.MoveRow
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -95,7 +96,7 @@ private fun cageLabel(cage: ArithmeticCage): String = when (cage.op) {
 @Composable
 fun ArithmeticCagesMiniScreen() {
     val engine = remember { ArithmeticCagesEngine() }
-    var seed by remember { mutableLongStateOf(401L) }
+    var seed by rememberRoundSeed()
     var state by remember { mutableStateOf<ArithmeticCagesState?>(null) }
 
     LaunchedEffect(seed) {
@@ -104,7 +105,12 @@ fun ArithmeticCagesMiniScreen() {
             engine.generate(PuzzleRequest(rulesetId = "classic", size = 3, difficultyId = "EASY", seed = seed, generatorVersion = 1))
         }
         if (result is GenerationResult.Success) {
-            state = engine.initial(result.puzzle, defaultGridRules())
+            // Start with a cell selected, otherwise the number pad opens disabled and looks broken.
+            val initial = engine.initial(result.puzzle, defaultGridRules())
+            val selected = engine.reduce(initial, ArithmeticCagesAction.Select(0))
+            state = (selected as? ActionResult.Accepted)?.state ?: initial
+        } else {
+            seed += 11L
         }
     }
 
@@ -122,6 +128,11 @@ fun ArithmeticCagesMiniScreen() {
             }
         }
     }
+
+    ReportRound(
+        round = current.puzzle,
+        outcome = if (current.outcome == Outcome.COMPLETED) RoundOutcome.solved(current.mistakes) else null,
+    )
 
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         Text(stringResource(R.string.games_mistakes_format, current.mistakes))
@@ -154,13 +165,22 @@ fun ArithmeticCagesMiniScreen() {
                                 isSelected -> MaterialTheme.colorScheme.primaryContainer
                                 else -> MaterialTheme.colorScheme.surfaceContainerLow
                             }
+                            val description = cellDescription(
+                                r,
+                                c,
+                                stringResource(
+                                    R.string.cage_cd,
+                                    cageLabel(cage),
+                                    if (value == 0) stringResource(R.string.cell_empty) else value.toString(),
+                                ),
+                            )
                             Surface(
                                 modifier = Modifier
                                     .weight(1f)
                                     .aspectRatio(1f)
                                     .heightIn(min = 56.dp)
                                     .semantics {
-                                        contentDescription = "R${r + 1}C${c + 1} cage ${cageLabel(cage)} value ${if (value == 0) "empty" else value}"
+                                        contentDescription = description
                                     }
                                     .clickable {
                                         val res = engine.reduce(current, ArithmeticCagesAction.Select(idx))
@@ -204,9 +224,10 @@ fun ArithmeticCagesMiniScreen() {
             )
         }
 
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+        MoveRow {
             (1..size).forEach { v ->
                 OutlinedButton(
+                    shape = MaterialTheme.shapes.medium,
                     enabled = current.selectedCell != null && current.outcome == Outcome.ACTIVE,
                     onClick = {
                         val sel = current.selectedCell ?: return@OutlinedButton
@@ -219,6 +240,7 @@ fun ArithmeticCagesMiniScreen() {
                 }
             }
             OutlinedButton(
+                shape = MaterialTheme.shapes.medium,
                 enabled = current.selectedCell != null && current.outcome == Outcome.ACTIVE,
                 onClick = {
                     val sel = current.selectedCell ?: return@OutlinedButton
@@ -233,6 +255,7 @@ fun ArithmeticCagesMiniScreen() {
 
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             OutlinedButton(
+                shape = MaterialTheme.shapes.medium,
                 enabled = current.history.isNotEmpty() && current.outcome == Outcome.ACTIVE,
                 onClick = {
                     val res = engine.reduce(current, ArithmeticCagesAction.Undo)
@@ -254,7 +277,7 @@ fun ArithmeticCagesMiniScreen() {
 @Composable
 fun NonogramMiniScreen() {
     val engine = remember { NonogramEngine() }
-    var seed by remember { mutableLongStateOf(501L) }
+    var seed by rememberRoundSeed()
     var state by remember { mutableStateOf<NonogramState?>(null) }
     var markEmptyMode by remember { mutableStateOf(false) }
 
@@ -265,6 +288,8 @@ fun NonogramMiniScreen() {
         }
         if (result is GenerationResult.Success) {
             state = engine.initial(result.puzzle, defaultGridRules())
+        } else {
+            seed += 13L
         }
     }
 
@@ -276,6 +301,11 @@ fun NonogramMiniScreen() {
 
     val rows = current.puzzle.rows
     val cols = current.puzzle.cols
+
+    ReportRound(
+        round = current.puzzle,
+        outcome = if (current.outcome == Outcome.COMPLETED) RoundOutcome.solved() else null,
+    )
 
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
@@ -335,13 +365,24 @@ fun NonogramMiniScreen() {
                                 NonogramCell.MARKED_EMPTY -> MaterialTheme.colorScheme.surfaceContainerHigh
                                 NonogramCell.UNKNOWN -> MaterialTheme.colorScheme.surfaceContainerLow
                             }
+                            val description = cellDescription(
+                                r,
+                                c,
+                                stringResource(
+                                    when (cell) {
+                                        NonogramCell.FILLED -> R.string.cell_filled
+                                        NonogramCell.MARKED_EMPTY -> R.string.cell_crossed
+                                        NonogramCell.UNKNOWN -> R.string.cell_empty
+                                    },
+                                ),
+                            )
                             Box(
                                 modifier = Modifier
                                     .weight(1f)
                                     .aspectRatio(1f)
                                     .background(bg, RoundedCornerShape(4.dp))
                                     .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(4.dp))
-                                    .semantics { contentDescription = "R${r + 1}C${c + 1} ${cell.name}" }
+                                    .semantics { contentDescription = description }
                                     .clickable(enabled = current.outcome == Outcome.ACTIVE) {
                                         val res = engine.reduce(current, NonogramAction.SetCell(idx, targetValue))
                                         if (res is ActionResult.Accepted) state = res.state
@@ -372,6 +413,7 @@ fun NonogramMiniScreen() {
 
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             OutlinedButton(
+                shape = MaterialTheme.shapes.medium,
                 enabled = current.history.isNotEmpty() && current.outcome == Outcome.ACTIVE,
                 onClick = {
                     val res = engine.reduce(current, NonogramAction.Undo)
@@ -394,7 +436,7 @@ fun NonogramMiniScreen() {
 fun LogicGridMiniScreen() {
     val engine = remember { LogicGridEngine() }
     val isAr = LocalConfiguration.current.locales[0].language == "ar"
-    var seed by remember { mutableLongStateOf(601L) }
+    var seed by rememberRoundSeed()
     var state by remember { mutableStateOf<LogicGridState?>(null) }
 
     LaunchedEffect(seed) {
@@ -404,6 +446,8 @@ fun LogicGridMiniScreen() {
         }
         if (result is GenerationResult.Success) {
             state = engine.initial(result.puzzle, defaultGridRules())
+        } else {
+            seed += 17L
         }
     }
 
@@ -415,6 +459,11 @@ fun LogicGridMiniScreen() {
 
     val n = current.puzzle.size
     val labels = current.puzzle.labels
+
+    ReportRound(
+        round = current.puzzle,
+        outcome = if (current.outcome == Outcome.COMPLETED) RoundOutcome.solved() else null,
+    )
 
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         Text(
@@ -474,12 +523,19 @@ fun LogicGridMiniScreen() {
                             GridMark.YES -> "✓" to MaterialTheme.colorScheme.primaryContainer
                             GridMark.NO -> "×" to MaterialTheme.colorScheme.errorContainer
                         }
+                        val markLabel = stringResource(
+                            when (mark) {
+                                GridMark.UNKNOWN -> R.string.mark_unknown
+                                GridMark.YES -> R.string.mark_yes
+                                GridMark.NO -> R.string.mark_no
+                            },
+                        )
                         Surface(
                             modifier = Modifier
                                 .weight(1f)
                                 .heightIn(min = 52.dp)
                                 .semantics {
-                                    contentDescription = "${labels.item(item, isAr)} ${labels.value(v, isAr)} ${mark.name}"
+                                    contentDescription = "${labels.item(item, isAr)} ${labels.value(v, isAr)} $markLabel"
                                 }
                                 .clickable(enabled = current.outcome == Outcome.ACTIVE) {
                                     val res = engine.reduce(current, LogicGridAction.SetMark(item, v, nextMark))
@@ -508,6 +564,7 @@ fun LogicGridMiniScreen() {
 
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             OutlinedButton(
+                shape = MaterialTheme.shapes.medium,
                 enabled = current.history.isNotEmpty() && current.outcome == Outcome.ACTIVE,
                 onClick = {
                     val res = engine.reduce(current, LogicGridAction.Undo)
@@ -567,7 +624,9 @@ private val curatedKakuroPuzzles = listOf(
 
 @Composable
 fun KakuroMiniScreen() {
-    var puzzleIndex by remember { mutableIntStateOf(0) }
+    val host = LocalRoundHost.current
+    var puzzleIndex by remember { mutableIntStateOf(host.newSeed().toInt()) }
+    var resets by remember { mutableIntStateOf(0) }
     val puzzle = curatedKakuroPuzzles[puzzleIndex % curatedKakuroPuzzles.size]
     var values by remember(puzzleIndex) { mutableStateOf(IntArray(puzzle.rows * puzzle.cols)) }
     var selectedCell by remember(puzzleIndex) { mutableStateOf<Int?>(puzzle.playableCells.minOrNull()) }
@@ -575,6 +634,8 @@ fun KakuroMiniScreen() {
     val solved = puzzle.runs.all { it.isSatisfied(values) }
     val rowSumAt = mapOf(1 to puzzle.runs[0].targetSum, 2 to puzzle.runs[1].targetSum)
     val colSumAt = mapOf(1 to puzzle.runs[2].targetSum, 2 to puzzle.runs[3].targetSum)
+
+    ReportRound(round = puzzleIndex to resets, outcome = if (solved) RoundOutcome.solved() else null)
 
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
@@ -609,11 +670,12 @@ fun KakuroMiniScreen() {
                                 }
                             } else {
                                 val v = values[idx]
+                                val description = cellDescription(r, c, v.takeIf { it != 0 })
                                 Surface(
                                     modifier = Modifier
                                         .weight(1f)
                                         .aspectRatio(1f)
-                                        .semantics { contentDescription = "R${r + 1}C${c + 1} value $v" }
+                                        .semantics { contentDescription = description }
                                         .clickable { selectedCell = idx },
                                     shape = RoundedCornerShape(6.dp),
                                     color = if (isSelected) MaterialTheme.colorScheme.primaryContainer
@@ -648,9 +710,10 @@ fun KakuroMiniScreen() {
 
         // 1–9 digit pad split into two clean rows
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+            MoveRow {
                 (1..5).forEach { d ->
                     OutlinedButton(
+                        shape = MaterialTheme.shapes.medium,
                         enabled = selectedCell != null && !solved,
                         onClick = {
                             val sel = selectedCell ?: return@OutlinedButton
@@ -660,9 +723,10 @@ fun KakuroMiniScreen() {
                     ) { Text(d.toString()) }
                 }
             }
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+            MoveRow {
                 (6..9).forEach { d ->
                     OutlinedButton(
+                        shape = MaterialTheme.shapes.medium,
                         enabled = selectedCell != null && !solved,
                         onClick = {
                             val sel = selectedCell ?: return@OutlinedButton
@@ -672,6 +736,7 @@ fun KakuroMiniScreen() {
                     ) { Text(d.toString()) }
                 }
                 OutlinedButton(
+                    shape = MaterialTheme.shapes.medium,
                     enabled = selectedCell != null && !solved,
                     onClick = {
                         val sel = selectedCell ?: return@OutlinedButton
@@ -685,7 +750,10 @@ fun KakuroMiniScreen() {
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             OutlinedButton(
                 shape = MaterialTheme.shapes.medium,
-                onClick = { values = IntArray(puzzle.rows * puzzle.cols) },
+                onClick = {
+                    values = IntArray(puzzle.rows * puzzle.cols)
+                    resets++
+                },
                 modifier = Modifier.heightIn(min = 48.dp),
             ) { Text(stringResource(R.string.games_reset)) }
             Button(
@@ -724,11 +792,15 @@ private val curatedBinaryPuzzles = listOf(
 
 @Composable
 fun BinaryPuzzleMiniScreen() {
-    var puzzleIndex by remember { mutableIntStateOf(0) }
+    val host = LocalRoundHost.current
+    var puzzleIndex by remember { mutableIntStateOf(host.newSeed().toInt()) }
+    var resets by remember { mutableIntStateOf(0) }
     val fixture = curatedBinaryPuzzles[puzzleIndex % curatedBinaryPuzzles.size]
     val size = fixture.size
     var board by remember(puzzleIndex) { mutableStateOf(fixture.givens.toIntArray()) }
     val solved = BinaryPuzzleSolver.isValidComplete(size, board)
+
+    ReportRound(round = puzzleIndex to resets, outcome = if (solved) RoundOutcome.solved() else null)
 
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         Text(
@@ -753,12 +825,13 @@ fun BinaryPuzzleMiniScreen() {
                                 0 -> 1
                                 else -> -1
                             }
+                            val description = cellDescription(r, c, value.takeIf { it != -1 })
                             Surface(
                                 modifier = Modifier
                                     .weight(1f)
                                     .aspectRatio(1f)
                                     .semantics {
-                                        contentDescription = "R${r + 1}C${c + 1} ${if (value == -1) "empty" else value}"
+                                        contentDescription = description
                                     }
                                     .clickable(enabled = !isGiven && !solved) {
                                         board = board.copyOf().also { it[idx] = nextValue }
@@ -799,7 +872,10 @@ fun BinaryPuzzleMiniScreen() {
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             OutlinedButton(
                 shape = MaterialTheme.shapes.medium,
-                onClick = { board = fixture.givens.toIntArray() },
+                onClick = {
+                    board = fixture.givens.toIntArray()
+                    resets++
+                },
                 modifier = Modifier.heightIn(min = 48.dp),
             ) { Text(stringResource(R.string.games_reset)) }
             Button(
@@ -854,25 +930,26 @@ fun FutoshikiMiniScreen() {
     val inequalitiesOk = puzzle.inequalities.all { it.isSatisfied(board) }
     val solved = latinOk && inequalitiesOk
 
+    var resets by remember { mutableIntStateOf(0) }
+    ReportRound(round = resets, outcome = if (solved) RoundOutcome.solved() else null)
+
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.fillMaxWidth()) {
                 for (r in 0 until size) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
+                    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         for (c in 0 until size) {
                             val idx = r * size + c
                             val isGiven = puzzle.givens[idx] != 0
                             val isSelected = selectedCell == idx
                             val v = board[idx]
+                            val description = cellDescription(r, c, v.takeIf { it != 0 })
                             Surface(
                                 modifier = Modifier
                                     .weight(1f)
                                     .aspectRatio(1f)
                                     .semantics {
-                                        contentDescription = "R${r + 1}C${c + 1} ${if (v == 0) "empty" else v}"
+                                        contentDescription = description
                                     }
                                     .clickable(enabled = !isGiven && !solved) { selectedCell = idx },
                                 shape = RoundedCornerShape(8.dp),
@@ -894,26 +971,21 @@ fun FutoshikiMiniScreen() {
                                     )
                                 }
                             }
+                            if (c < size - 1) {
+                                InequalitySign(puzzle, idx, idx + 1, vertical = false, Modifier.width(SignSlot))
+                            }
+                        }
+                    }
+                    if (r < size - 1) {
+                        Row(Modifier.fillMaxWidth().heightIn(min = SignSlot), verticalAlignment = Alignment.CenterVertically) {
+                            for (c in 0 until size) {
+                                val idx = r * size + c
+                                InequalitySign(puzzle, idx, idx + size, vertical = true, Modifier.weight(1f))
+                                if (c < size - 1) Spacer(Modifier.width(SignSlot))
+                            }
                         }
                     }
                 }
-            }
-        }
-
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-        ) {
-            Column(modifier = Modifier.padding(Spacing.sm), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(stringResource(R.string.futo_constraints_title), style = MaterialTheme.typography.labelLarge)
-                val labels = puzzle.inequalities.map { c ->
-                    val r1 = c.lessCell / size + 1
-                    val c1 = c.lessCell % size + 1
-                    val r2 = c.greaterCell / size + 1
-                    val c2 = c.greaterCell % size + 1
-                    "R${r1}C${c1} < R${r2}C${c2}"
-                }
-                Text(labels.joinToString("  ·  "), style = MaterialTheme.typography.bodySmall)
             }
         }
 
@@ -925,9 +997,10 @@ fun FutoshikiMiniScreen() {
             )
         }
 
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+        MoveRow {
             (1..size).forEach { d ->
                 OutlinedButton(
+                    shape = MaterialTheme.shapes.medium,
                     enabled = selectedCell != null && !solved,
                     onClick = {
                         val sel = selectedCell ?: return@OutlinedButton
@@ -939,6 +1012,7 @@ fun FutoshikiMiniScreen() {
                 ) { Text(d.toString()) }
             }
             OutlinedButton(
+                shape = MaterialTheme.shapes.medium,
                 enabled = selectedCell != null && !solved,
                 onClick = {
                     val sel = selectedCell ?: return@OutlinedButton
@@ -952,9 +1026,42 @@ fun FutoshikiMiniScreen() {
 
         OutlinedButton(
             shape = MaterialTheme.shapes.medium,
-            onClick = { board = puzzle.givens.toIntArray() },
+            onClick = {
+                board = puzzle.givens.toIntArray()
+                resets++
+            },
             modifier = Modifier.heightIn(min = 48.dp),
         ) { Text(stringResource(R.string.games_reset)) }
+    }
+}
+
+private val SignSlot = 24.dp
+
+/** The sign between two neighbouring cells, pointing at the smaller one; empty when they are not compared. */
+@Composable
+private fun InequalitySign(puzzle: FutoshikiPuzzle, first: Int, second: Int, vertical: Boolean, modifier: Modifier) {
+    val firstIsLess = puzzle.inequalities.any { it.lessCell == first && it.greaterCell == second }
+    val firstIsGreater = puzzle.inequalities.any { it.lessCell == second && it.greaterCell == first }
+    Box(modifier, contentAlignment = Alignment.Center) {
+        if (firstIsLess || firstIsGreater) {
+            val description = stringResource(
+                when {
+                    vertical && firstIsLess -> R.string.futo_above_less
+                    vertical -> R.string.futo_above_greater
+                    firstIsLess -> R.string.futo_left_less
+                    else -> R.string.futo_left_greater
+                },
+            )
+            Text(
+                // One glyph turned for the vertical case, so all signs look alike.
+                if (firstIsLess) "<" else ">",
+                modifier = Modifier
+                    .rotate(if (vertical) 90f else 0f)
+                    .semantics { contentDescription = description },
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.primary,
+            )
+        }
     }
 }
 

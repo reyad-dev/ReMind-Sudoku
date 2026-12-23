@@ -7,11 +7,9 @@ import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
-import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -28,32 +26,24 @@ public object Spacing {
     public val xxl = 32.dp
 }
 
-@OptIn(ExperimentalTextApi::class)
-private fun alexandria(weight: FontWeight) = Font(
-    resId = R.font.alexandria,
-    weight = weight,
-    variationSettings = FontVariation.Settings(FontVariation.weight(weight.weight)),
-)
-
-/** One variable font drawn for Arabic and Latin together, so both languages share the same voice. */
-private val Alexandria = FontFamily(
-    alexandria(FontWeight.Normal),
-    alexandria(FontWeight.Medium),
-    alexandria(FontWeight.SemiBold),
-    alexandria(FontWeight.Bold),
+/** Tajawal covers Arabic and Latin; it has no SemiBold, so headings use Medium or Bold. */
+private val Tajawal = FontFamily(
+    Font(R.font.tajawal_regular, FontWeight.Normal),
+    Font(R.font.tajawal_medium, FontWeight.Medium),
+    Font(R.font.tajawal_bold, FontWeight.Bold),
 )
 
 private fun style(size: Int, line: Int, weight: FontWeight = FontWeight.Normal) =
-    TextStyle(fontFamily = Alexandria, fontSize = size.sp, lineHeight = line.sp, fontWeight = weight)
+    TextStyle(fontFamily = Tajawal, fontSize = size.sp, lineHeight = line.sp, fontWeight = weight)
 
 private val AppTypography = Typography(
     displayLarge = style(48, 60, FontWeight.Bold),
     displayMedium = style(40, 52, FontWeight.Bold),
     displaySmall = style(28, 38, FontWeight.Bold),
     headlineLarge = style(28, 38, FontWeight.Bold),
-    headlineMedium = style(24, 34, FontWeight.SemiBold),
-    headlineSmall = style(22, 32, FontWeight.SemiBold),
-    titleLarge = style(19, 28, FontWeight.SemiBold),
+    headlineMedium = style(24, 34, FontWeight.Bold),
+    headlineSmall = style(22, 32, FontWeight.Bold),
+    titleLarge = style(19, 28, FontWeight.Bold),
     titleMedium = style(16, 24, FontWeight.Medium),
     titleSmall = style(14, 20, FontWeight.Medium),
     bodyLarge = style(15, 25),

@@ -61,7 +61,7 @@ public data class PlannerInputGame(
  * - 60: 5 / 20 / 10 / 15 / 10
  */
 public object WorkoutPlanner {
-    public const val PLANNER_VERSION: Int = 1
+    public const val PLANNER_VERSION: Int = 2
 
     /** Spaced review interval days: 1 -> 3 -> 7 -> 14; wrong resets to 1. */
     public fun nextReviewIntervalDays(previousStage: Int, answeredCorrectly: Boolean): Int {
@@ -145,7 +145,7 @@ public object WorkoutPlanner {
     }
 
     private fun categoriesFor(kind: WorkoutBlockKind): Set<GameCategory> = when (kind) {
-        WorkoutBlockKind.WARMUP -> setOf(GameCategory.DEDUCTION, GameCategory.CALCULATION)
+        WorkoutBlockKind.WARMUP -> setOf(GameCategory.ATTENTION, GameCategory.CALCULATION, GameCategory.DEDUCTION)
         WorkoutBlockKind.LOGIC -> setOf(GameCategory.LOGIC, GameCategory.DEDUCTION)
         WorkoutBlockKind.MEMORY -> setOf(GameCategory.MEMORY)
         WorkoutBlockKind.PLANNING -> setOf(GameCategory.PLANNING, GameCategory.SPATIAL)

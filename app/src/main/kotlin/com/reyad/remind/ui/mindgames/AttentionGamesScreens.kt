@@ -16,7 +16,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -48,7 +47,7 @@ private fun StroopColor.toComposeColor(): Color = when (this) {
 
 @Composable
 fun StroopMiniScreen() {
-    var seed by remember { mutableLongStateOf(404L) }
+    var seed by rememberRoundSeed()
     var shapeMode by remember { mutableStateOf(false) }
     val isAr = LocalConfiguration.current.locales[0].language == "ar"
     val trials = remember(seed, shapeMode) {
@@ -56,6 +55,12 @@ fun StroopMiniScreen() {
     }
     val answers = remember(seed, shapeMode) { mutableStateListOf<StroopColor>() }
     val done = answers.size >= trials.size
+
+    val score = if (done) ColorWordInterferenceEngine.score(trials, answers.toList()) else null
+    ReportRound(
+        round = trials,
+        outcome = score?.let { RoundOutcome(completed = true, attempts = it.totalTrials, correct = it.totalCorrect) },
+    )
 
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         Row(
@@ -66,7 +71,7 @@ fun StroopMiniScreen() {
             Text(stringResource(R.string.stroop_shape_mode))
             Switch(checked = shapeMode, onCheckedChange = { shapeMode = it })
         }
-        if (!done) {
+        if (score == null) {
             val t = trials[answers.size]
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(
@@ -92,7 +97,6 @@ fun StroopMiniScreen() {
                 }
             }
         } else {
-            val score = ColorWordInterferenceEngine.score(trials, answers.toList())
             Text(
                 stringResource(
                     R.string.stroop_summary_format,
@@ -110,12 +114,21 @@ fun StroopMiniScreen() {
 
 @Composable
 fun NumberHuntMiniScreen() {
-    var seed by remember { mutableLongStateOf(505L) }
+    var seed by rememberRoundSeed()
     val puzzle = remember(seed) { NumberHuntEngine.generate(size = 3, seed = seed) }
     var state by remember(seed) { mutableStateOf(NumberHuntState(puzzle)) }
 
+    ReportRound(
+        round = puzzle,
+        outcome = if (state.completed) {
+            RoundOutcome(completed = true, attempts = puzzle.grid.size + state.mistakes, correct = puzzle.grid.size)
+        } else {
+            null
+        },
+    )
+
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-        Text(stringResource(R.string.hunt_next_format, state.nextExpected.coerceAtMost(9), state.mistakes))
+        Text(stringResource(R.string.hunt_next_format, state.nextExpected.coerceAtMost(puzzle.grid.size), state.mistakes))
         for (r in 0 until puzzle.size) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                 for (c in 0 until puzzle.size) {
@@ -142,13 +155,21 @@ fun NumberHuntMiniScreen() {
 
 @Composable
 fun SelectiveAttentionMiniScreen() {
-    var seed by remember { mutableLongStateOf(606L) }
+    var seed by rememberRoundSeed()
     val stream = remember(seed) { SelectiveAttentionEngine.generateStream(count = 10, targetRate = 0.4, similarity = 2, seed = seed) }
     val responses = remember(seed) { mutableStateListOf<Boolean>() }
     val done = responses.size >= stream.size
 
+    val result = if (done) SelectiveAttentionEngine.score(stream, responses.toList()) else null
+    ReportRound(
+        round = stream,
+        outcome = result?.let {
+            RoundOutcome(completed = true, attempts = stream.size, correct = it.hits + it.correctRejections)
+        },
+    )
+
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-        if (!done) {
+        if (result == null) {
             val stim = stream[responses.size]
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(
@@ -170,14 +191,13 @@ fun SelectiveAttentionMiniScreen() {
                 }
             }
         } else {
-            val res = SelectiveAttentionEngine.score(stream, responses.toList())
             Text(
                 stringResource(
                     R.string.sa_summary_format,
-                    res.hits,
-                    res.misses,
-                    res.falseAlarms,
-                    res.correctRejections,
+                    result.hits,
+                    result.misses,
+                    result.falseAlarms,
+                    result.correctRejections,
                 ),
                 style = MaterialTheme.typography.titleMedium,
             )
@@ -188,7 +208,7 @@ fun SelectiveAttentionMiniScreen() {
 
 @Composable
 fun MentalRotationMiniScreen() {
-    var seed by remember { mutableLongStateOf(707L) }
+    var seed by rememberRoundSeed()
     val base = remember(seed) { MentalRotationEngine.generateAsymmetricShape(seed) }
     val options = remember(seed) {
         val rotated = MentalRotationEngine.rotate90(base)
@@ -197,14 +217,22 @@ fun MentalRotationMiniScreen() {
     }
     var pickedIndex by remember(seed) { mutableIntStateOf(-1) }
 
+    val tally = rememberQuizTally()
+
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm), horizontalAlignment = Alignment.CenterHorizontally) {
+        tally.Score()
         Text(stringResource(R.string.mr_prompt), style = MaterialTheme.typography.bodyLarge)
         Card {
             ShapePreview(points = base, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(Spacing.md))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
             options.forEachIndexed { idx, opt ->
-                Card(onClick = { pickedIndex = idx }) {
+                Card(onClick = {
+                    if (pickedIndex < 0) {
+                        pickedIndex = idx
+                        tally.answer(MentalRotationEngine.isRotationEquivalent(base, opt))
+                    }
+                }) {
                     ShapePreview(
                         points = opt,
                         color = MaterialTheme.colorScheme.secondary,
@@ -220,7 +248,14 @@ fun MentalRotationMiniScreen() {
                 color = if (ok) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
             )
         }
-        OutlinedButton(shape = MaterialTheme.shapes.medium, onClick = { seed += 31L }) { Text(stringResource(R.string.games_new_round)) }
+        OutlinedButton(
+            shape = MaterialTheme.shapes.medium,
+            enabled = pickedIndex >= 0,
+            onClick = {
+                tally.nextQuestion()
+                seed += 31L
+            },
+        ) { Text(stringResource(R.string.games_next)) }
     }
 }
 

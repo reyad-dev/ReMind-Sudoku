@@ -149,6 +149,9 @@ interface MindGameResultDao {
     @Query("SELECT * FROM mind_game_result ORDER BY finishedAt DESC")
     suspend fun getAll(): List<MindGameResultEntity>
 
+    @Query("SELECT * FROM mind_game_result ORDER BY finishedAt ASC")
+    fun observeAll(): Flow<List<MindGameResultEntity>>
+
     @Query("SELECT COUNT(*) FROM mind_game_result WHERE completed = 1")
     suspend fun countCompleted(): Int
 }

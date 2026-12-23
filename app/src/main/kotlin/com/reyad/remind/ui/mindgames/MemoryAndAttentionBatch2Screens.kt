@@ -25,7 +25,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -55,7 +54,7 @@ private val nBackSymbols = listOf("A", "B", "C", "D")
 
 @Composable
 fun NBackMiniScreen() {
-    var seed by remember { mutableLongStateOf(1001L) }
+    var seed by rememberRoundSeed()
     var nValue by remember { mutableIntStateOf(1) }
     val totalTrials = 8
     val sequence = remember(seed, nValue) {
@@ -64,6 +63,22 @@ fun NBackMiniScreen() {
     var index by remember(seed, nValue) { mutableIntStateOf(0) }
     var responses by remember(seed, nValue) { mutableStateOf(emptyList<Boolean>()) }
     val finished = index >= sequence.size
+
+    val result = remember(sequence, responses) {
+        if (finished) NBackEngine.score(nValue, sequence, responses) else null
+    }
+    ReportRound(
+        round = sequence,
+        outcome = result?.let {
+            val correct = it.hits + it.correctRejections
+            RoundOutcome(
+                completed = true,
+                attempts = correct + it.misses + it.falseAlarms,
+                correct = correct,
+                difficultyId = "N$nValue",
+            )
+        },
+    )
 
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
@@ -76,7 +91,7 @@ fun NBackMiniScreen() {
             }
         }
 
-        if (!finished) {
+        if (result == null) {
             Text(stringResource(R.string.nback_step_format, index + 1, sequence.size, nValue))
             Card(modifier = Modifier.fillMaxWidth()) {
                 Box(
@@ -103,7 +118,7 @@ fun NBackMiniScreen() {
                         index++
                     },
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                ) { Text(stringResource(R.string.games_resume)) }
+                ) { Text(stringResource(R.string.games_next)) }
             } else {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                     OutlinedButton(
@@ -125,7 +140,6 @@ fun NBackMiniScreen() {
                 }
             }
         } else {
-            val result = remember(sequence, responses) { NBackEngine.score(nValue, sequence, responses) }
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
@@ -158,13 +172,15 @@ private val seqGlyphs = listOf("●", "■", "▲", "◆")
 
 @Composable
 fun SequenceMemoryMiniScreen() {
-    var seed by remember { mutableLongStateOf(1101L) }
+    var seed by rememberRoundSeed()
     val initialSeq = remember(seed) {
         val rng = SeededRandom(seed)
         List(4) { rng.nextInt(seqGlyphs.size) }
     }
     var state by remember(seed) { mutableStateOf(SequenceMemoryState(sequence = initialSeq)) }
     var showingExposure by remember(seed) { mutableStateOf(true) }
+
+    var correctTaps by remember(seed) { mutableIntStateOf(0) }
 
     LaunchedEffect(seed, state.isPaused, showingExposure) {
         if (!showingExposure || state.isPaused) return@LaunchedEffect
@@ -175,6 +191,20 @@ fun SequenceMemoryMiniScreen() {
         }
         showingExposure = false
     }
+
+    ReportRound(
+        round = initialSeq to seed,
+        outcome = if (state.completed || state.failed) {
+            RoundOutcome(
+                completed = true,
+                attempts = state.sequence.size,
+                correct = if (state.completed) state.sequence.size else correctTaps,
+            )
+        } else {
+            null
+        },
+        paused = state.isPaused,
+    )
 
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         Text(stringResource(R.string.seq_progress_format, state.userPrefix.size, state.sequence.size))
@@ -199,8 +229,12 @@ fun SequenceMemoryMiniScreen() {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                 seqGlyphs.forEachIndexed { idx, glyph ->
                     OutlinedButton(
+                        shape = MaterialTheme.shapes.medium,
                         enabled = !state.failed && !state.completed,
-                        onClick = { state = state.tap(idx) },
+                        onClick = {
+                            state = state.tap(idx)
+                            if (!state.failed) correctTaps++
+                        },
                         modifier = Modifier.weight(1f).heightIn(min = 56.dp),
                     ) {
                         Text(glyph, style = MaterialTheme.typography.headlineMedium)
@@ -238,12 +272,20 @@ private val vsSymbols = listOf("★", "☆", "✦", "✧")
 
 @Composable
 fun VisualSearchMiniScreen() {
-    var seed by remember { mutableLongStateOf(1201L) }
+    var seed by rememberRoundSeed()
     val puzzle = remember(seed) {
         VisualSearchEngine.generate(rows = 4, cols = 4, targetCount = 3, similarityLevel = 2, seed = seed)
     }
     var selected by remember(seed) { mutableStateOf(emptySet<Int>()) }
     var submitted by remember(seed) { mutableStateOf(false) }
+
+    val evaluation = if (submitted) VisualSearchEngine.evaluate(puzzle, selected) else null
+    ReportRound(
+        round = puzzle,
+        outcome = evaluation?.let {
+            RoundOutcome(completed = true, attempts = it.hits + it.misses + it.falseAlarms, correct = it.hits)
+        },
+    )
 
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         Text(stringResource(R.string.vs_prompt_format, puzzle.targetCount))
@@ -256,11 +298,12 @@ fun VisualSearchMiniScreen() {
                             val idx = r * puzzle.cols + c
                             val item = puzzle.items[idx]
                             val isSel = idx in selected
+                            val description = cellDescription(r, c, vsSymbols.getOrElse(item.symbolId) { "?" })
                             Surface(
                                 modifier = Modifier
                                     .weight(1f)
                                     .aspectRatio(1f)
-                                    .semantics { contentDescription = "Cell R${r + 1}C${c + 1} ${item.labelEn}" }
+                                    .semantics { contentDescription = description }
                                     .clickable(enabled = !submitted) {
                                         selected = if (isSel) selected - idx else selected + idx
                                     },
@@ -285,8 +328,7 @@ fun VisualSearchMiniScreen() {
             }
         }
 
-        if (submitted) {
-            val res = remember(puzzle, selected) { VisualSearchEngine.evaluate(puzzle, selected) }
+        evaluation?.let { res ->
             Text(
                 stringResource(R.string.vs_summary_format, res.hits, res.misses, res.falseAlarms),
                 style = MaterialTheme.typography.titleMedium,
@@ -296,6 +338,7 @@ fun VisualSearchMiniScreen() {
 
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             Button(
+                shape = MaterialTheme.shapes.medium,
                 enabled = !submitted,
                 onClick = { submitted = true },
                 modifier = Modifier.heightIn(min = 48.dp),
@@ -319,13 +362,25 @@ private fun PatternCell.compactLabel(): String =
 @Composable
 fun FindDifferenceMiniScreen() {
     val isAr = LocalConfiguration.current.locales[0].language == "ar"
-    var seed by remember { mutableLongStateOf(1301L) }
+    var seed by rememberRoundSeed()
     val puzzle = remember(seed) {
         FindDifferenceEngine.generate(rows = 3, cols = 3, differenceCount = 2, seed = seed)
     }
     var selected by remember(seed) { mutableStateOf(emptySet<Int>()) }
     var submitted by remember(seed) { mutableStateOf(false) }
     var textMode by remember { mutableStateOf(false) }
+
+    val hits = selected.count { it in puzzle.mutatedIndices }
+    val misses = puzzle.mutatedIndices.size - hits
+    val falseAlarms = selected.size - hits
+    ReportRound(
+        round = puzzle,
+        outcome = if (submitted) {
+            RoundOutcome(completed = true, attempts = hits + misses + falseAlarms, correct = hits)
+        } else {
+            null
+        },
+    )
 
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
@@ -357,18 +412,16 @@ fun FindDifferenceMiniScreen() {
         }
 
         if (submitted) {
-            val hits = selected.count { it in puzzle.mutatedIndices }
-            val misses = puzzle.mutatedIndices.count { it !in selected }
-            val fa = selected.count { it !in puzzle.mutatedIndices }
             Text(
-                stringResource(R.string.vs_summary_format, hits, misses, fa),
+                stringResource(R.string.vs_summary_format, hits, misses, falseAlarms),
                 style = MaterialTheme.typography.titleMedium,
-                color = if (misses == 0 && fa == 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                color = if (misses == 0 && falseAlarms == 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
             )
         }
 
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             Button(
+                shape = MaterialTheme.shapes.medium,
                 enabled = !submitted,
                 onClick = { submitted = true },
                 modifier = Modifier.heightIn(min = 48.dp),

@@ -29,7 +29,7 @@ Source of truth: `core/designsystem` `Color.kt`; `ContrastTest` checks the pairi
 
 Icons: UI icons are 24dp vectors with a 1.8 rounded stroke. Game icons are drawn in `Glyphs.kt` on the same grid; the category ink marks the piece the player acts on. Level icons count like die pips and always sit beside the level name.
 
-Typography: Alexandria (OFL, bundled with its license) for Arabic and Latin. 28sp display, 22 title, 19 section, 15 body, 14 secondary, 12 caption. Board digits scale with the cell (56% of its side), not the system font size; responsive 16×16 with zoom. Use tabular digits where available. 4/8/12/16/24/32dp spacing; screen margins 16–20dp; card radius 16–20dp, buttons 14dp, minimal elevation. Icons modern outlined consistent 24dp (Material Symbols/vector resources with licenses), target ≥48dp. No emoji as primary controls. Animation 120–220ms, reduced-motion option and system respect. Haptics and audio off initially.
+Typography: Tajawal Regular/Medium/Bold (OFL, bundled with its license) for Arabic and Latin (ADR-006). 28sp display, 22 title, 19 section, 15 body, 14 secondary, 12 caption. Board digits scale with the cell (56% of its side), not the system font size; responsive 16×16 with zoom. Use tabular digits where available. 4/8/12/16/24/32dp spacing; screen margins 16–20dp; card radius 16–20dp, buttons 14dp, minimal elevation. Icons modern outlined consistent 24dp (Material Symbols/vector resources with licenses), target ≥48dp. No emoji as primary controls. Animation 120–220ms, reduced-motion option and system respect. Haptics and audio off initially.
 
 ## Screen inventory / layout
 | Screen | Main content / interactions |

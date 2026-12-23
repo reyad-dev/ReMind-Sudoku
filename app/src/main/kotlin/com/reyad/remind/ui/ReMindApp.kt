@@ -32,9 +32,11 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.reyad.remind.AppearanceUiState
 import com.reyad.remind.R
+import com.reyad.remind.core.model.AppLanguage
 import com.reyad.remind.core.model.DigitStyle
 import com.reyad.remind.core.model.ThemeMode
 import com.reyad.remind.ui.mindgames.MindGamesHubScreen
+import com.reyad.remind.ui.mindgames.MindGamesViewModel
 import com.reyad.remind.ui.mindgames.MiniGameId
 import com.reyad.remind.ui.mindgames.TrainingHubScreen
 import kotlinx.serialization.Serializable
@@ -65,12 +67,15 @@ private enum class TopLevel(val route: Any, @param:StringRes val label: Int, @pa
 @Composable
 fun ReMindApp(
     appearance: AppearanceUiState,
+    language: AppLanguage,
+    onSelectLanguage: (AppLanguage) -> Unit,
     onSelectTheme: (ThemeMode) -> Unit,
     onSelectDigitStyle: (DigitStyle) -> Unit = {},
 ) {
     val navController = rememberNavController()
     val entry by navController.currentBackStackEntryAsState()
     val gameViewModel: SudokuGameViewModel = viewModel()
+    val mindGames: MindGamesViewModel = viewModel()
     val gameUiState by gameViewModel.uiState.collectAsStateWithLifecycle()
 
     LaunchedEffect(gameUiState.navigateToGame) {
@@ -178,14 +183,16 @@ fun ReMindApp(
                 )
             }
             composable<MindGamesRoute> {
-                MindGamesHubScreen(activeGame = openGame, onSelectGame = { openGame = it })
+                MindGamesHubScreen(viewModel = mindGames, activeGame = openGame, onSelectGame = { openGame = it })
             }
             composable<TrainingRoute> {
-                TrainingHubScreen(onOpenGame = openMiniGame)
+                TrainingHubScreen(viewModel = mindGames, onOpenGame = openMiniGame)
             }
             composable<SettingsRoute> {
                 SettingsScreen(
                     appearance = appearance,
+                    language = language,
+                    onSelectLanguage = onSelectLanguage,
                     onSelectTheme = onSelectTheme,
                     onSelectDigitStyle = onSelectDigitStyle,
                 )

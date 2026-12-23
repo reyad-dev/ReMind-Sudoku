@@ -23,7 +23,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -53,6 +53,7 @@ import com.reyad.remind.engine.mindgames.memorymatrix.MatrixPhase
 import com.reyad.remind.engine.mindgames.memorymatrix.MemoryMatrixAction
 import com.reyad.remind.engine.mindgames.memorymatrix.MemoryMatrixEngine
 import com.reyad.remind.engine.mindgames.memorymatrix.MemoryMatrixState
+import com.reyad.remind.ui.MoveRow
 import kotlinx.coroutines.delay
 
 // ── G04 Memory Matrix ────────────────────────────────────────────────────────
@@ -69,7 +70,7 @@ fun MemoryMatrixMiniScreen() {
             hintsAllowed = false,
         )
     }
-    var seed by remember { mutableLongStateOf(701L) }
+    var seed by rememberRoundSeed()
     var state by remember { mutableStateOf<MemoryMatrixState?>(null) }
 
     LaunchedEffect(seed) {
@@ -97,6 +98,14 @@ fun MemoryMatrixMiniScreen() {
 
     val size = current.puzzle.size
     val isPaused = current.outcome == Outcome.PAUSED
+
+    ReportRound(
+        round = current.puzzle,
+        outcome = current.evaluation?.let {
+            RoundOutcome(completed = true, attempts = it.correct + it.missed + it.falseAlarms, correct = it.correct)
+        },
+        paused = isPaused,
+    )
 
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         val statusText = when {
@@ -150,11 +159,24 @@ fun MemoryMatrixMiniScreen() {
                                     isSelected -> MaterialTheme.colorScheme.primaryContainer
                                     else -> MaterialTheme.colorScheme.surfaceContainerLow
                                 }
+                                val description = cellDescription(
+                                    r,
+                                    c,
+                                    stringResource(
+                                        when {
+                                            showTarget || isCorrectHit -> R.string.cell_target
+                                            isMissed -> R.string.cell_missed
+                                            isFalseAlarm -> R.string.cell_wrong
+                                            isSelected -> R.string.cell_selected
+                                            else -> R.string.cell_empty
+                                        },
+                                    ),
+                                )
                                 Surface(
                                     modifier = Modifier
                                         .weight(1f)
                                         .aspectRatio(1f)
-                                        .semantics { contentDescription = "Tile R${r + 1}C${c + 1}" }
+                                        .semantics { contentDescription = description }
                                         .clickable(enabled = current.phase == MatrixPhase.RECALL && !isPaused) {
                                             val res = engine.reduce(current, MemoryMatrixAction.ToggleCell(idx))
                                             if (res is ActionResult.Accepted) state = res.state
@@ -223,6 +245,11 @@ fun MemoryMatrixMiniScreen() {
 
 private data class TargetRound(val operands: List<Int>, val target: Int)
 
+/** The puzzle is to combine the given numbers, so typing the target itself must not count. */
+internal fun usesExactly(expression: String, operands: List<Int>): Boolean =
+    Regex("\\d+").findAll(expression).map { it.value.toBigInteger() }.sorted().toList() ==
+        operands.map { it.toBigInteger() }.sorted()
+
 private val targetRounds = listOf(
     TargetRound(listOf(2, 3, 5), 25),
     TargetRound(listOf(4, 6, 2), 20),
@@ -233,11 +260,16 @@ private val targetRounds = listOf(
 
 @Composable
 fun TargetNumberMiniScreen() {
-    var roundIdx by remember { mutableStateOf(0) }
+    val host = LocalRoundHost.current
+    var roundIdx by remember { mutableIntStateOf(host.newSeed().toInt()) }
     val round = targetRounds[roundIdx % targetRounds.size]
     var expression by remember(roundIdx) { mutableStateOf("") }
     var evaluatedText by remember(roundIdx) { mutableStateOf<String?>(null) }
     var isMatch by remember(roundIdx) { mutableStateOf<Boolean?>(null) }
+
+    var usesGivenNumbers by remember(roundIdx) { mutableStateOf(true) }
+    var wrongTries by remember(roundIdx) { mutableIntStateOf(0) }
+    ReportRound(round = roundIdx, outcome = if (isMatch == true) RoundOutcome.solved(wrongTries) else null)
 
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         Card(
@@ -255,7 +287,7 @@ fun TargetNumberMiniScreen() {
         }
 
         // Quick tap chips for operands & operators
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+        MoveRow {
             round.operands.forEach { n ->
                 OutlinedButton(
                     shape = MaterialTheme.shapes.medium,
@@ -264,37 +296,42 @@ fun TargetNumberMiniScreen() {
                 ) { Text(n.toString()) }
             }
         }
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+        MoveRow {
             listOf("+", "-", "*", "/", "(", ")").forEach { op ->
                 OutlinedButton(
                     shape = MaterialTheme.shapes.medium,
                     onClick = { expression += op },
                     modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                ) { Text(op) }
+                ) { Text(mathSign(op)) }
             }
         }
 
-        OutlinedTextField(
-            value = expression,
-            onValueChange = { expression = it },
-            label = { Text(stringResource(R.string.tn_expr_hint)) },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
-        )
+        LeftToRight {
+            OutlinedTextField(
+                value = expression,
+                onValueChange = { expression = it },
+                label = { Text(stringResource(R.string.tn_expr_hint)) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
 
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             Button(
                 shape = MaterialTheme.shapes.medium,
+                enabled = expression.isNotBlank() && isMatch != true,
                 onClick = {
                     val result = SafeExpressionEvaluator.evaluate(expression)
+                    usesGivenNumbers = usesExactly(expression, round.operands)
                     if (result == null) {
                         evaluatedText = null
                         isMatch = false
                     } else {
                         val display = if (result.den == 1L) result.num.toString() else "${result.num}/${result.den}"
                         evaluatedText = display
-                        isMatch = result.equalsExact(Rational.of(round.target))
+                        isMatch = usesGivenNumbers && result.equalsExact(Rational.of(round.target))
                     }
+                    if (isMatch == false) wrongTries++
                 },
                 modifier = Modifier.heightIn(min = 48.dp),
             ) { Text(stringResource(R.string.games_submit)) }
@@ -313,6 +350,7 @@ fun TargetNumberMiniScreen() {
         isMatch?.let { ok ->
             val msg = when {
                 evaluatedText == null -> stringResource(R.string.tn_invalid_expr)
+                !usesGivenNumbers -> stringResource(R.string.tn_use_all)
                 ok -> stringResource(R.string.games_correct)
                 else -> stringResource(R.string.tn_result_format, evaluatedText!!)
             }
@@ -329,7 +367,7 @@ fun TargetNumberMiniScreen() {
 
 @Composable
 fun NumberRecallMiniScreen() {
-    var seed by remember { mutableLongStateOf(801L) }
+    var seed by rememberRoundSeed()
     val trial = remember(seed) { NumberRecallGenerator.generate(length = 5, seed = seed, exposureMs = 2500L) }
     var isRecallPhase by remember(seed) { mutableStateOf(false) }
     var isPaused by remember(seed) { mutableStateOf(false) }
@@ -343,6 +381,14 @@ fun NumberRecallMiniScreen() {
         }
     }
 
+    ReportRound(
+        round = trial,
+        outcome = submitted?.let {
+            RoundOutcome(completed = true, attempts = trial.expected.size, correct = trial.correctPositions(it))
+        },
+        paused = isPaused,
+    )
+
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         if (isPaused) {
             Card(modifier = Modifier.fillMaxWidth()) {
@@ -354,17 +400,20 @@ fun NumberRecallMiniScreen() {
             Text(stringResource(R.string.nr_memorize), style = MaterialTheme.typography.bodyLarge)
             Card(modifier = Modifier.fillMaxWidth()) {
                 Box(modifier = Modifier.fillMaxWidth().padding(Spacing.xl), contentAlignment = Alignment.Center) {
-                    Text(
-                        trial.expected.joinToString("  "),
-                        style = MaterialTheme.typography.displayMedium,
-                        fontWeight = FontWeight.Bold,
-                    )
+                    LeftToRight {
+                        Text(
+                            trial.expected.joinToString("  "),
+                            style = MaterialTheme.typography.displayMedium,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
                 }
             }
         } else {
             Text(stringResource(R.string.nr_enter_prompt), style = MaterialTheme.typography.bodyLarge)
             OutlinedTextField(
                 value = entered,
+                readOnly = submitted != null,
                 onValueChange = { entered = it.filter(Char::isDigit).take(trial.expected.size) },
                 label = { Text(stringResource(R.string.math_answer_hint)) },
                 singleLine = true,
@@ -392,7 +441,8 @@ fun NumberRecallMiniScreen() {
             }
             if (isRecallPhase && !isPaused) {
                 Button(
-                    enabled = entered.length == trial.expected.size,
+                    shape = MaterialTheme.shapes.medium,
+                    enabled = entered.length == trial.expected.size && submitted == null,
                     onClick = { submitted = entered.map { it.digitToInt() } },
                     modifier = Modifier.heightIn(min = 48.dp),
                 ) { Text(stringResource(R.string.games_submit)) }
@@ -429,7 +479,7 @@ private fun RecallShape.glyph(): String = when (this) {
 
 @Composable
 fun PatternRecallMiniScreen() {
-    var seed by remember { mutableLongStateOf(901L) }
+    var seed by rememberRoundSeed()
     val variety = 4
     val trial = remember(seed) { PatternRecallGenerator.generate(length = 4, variety = variety, seed = seed, exposureMs = 2500L) }
     val palette = remember { RecallShape.entries.take(variety) }
@@ -444,6 +494,16 @@ fun PatternRecallMiniScreen() {
             isRecallPhase = true
         }
     }
+
+    ReportRound(
+        round = trial,
+        outcome = if (evaluated) {
+            RoundOutcome(completed = true, attempts = trial.expected.size, correct = trial.correctPositions(chosen))
+        } else {
+            null
+        },
+        paused = isPaused,
+    )
 
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         if (isPaused) {
@@ -483,6 +543,7 @@ fun PatternRecallMiniScreen() {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                 palette.forEach { shape ->
                     OutlinedButton(
+                        shape = MaterialTheme.shapes.medium,
                         enabled = chosen.size < trial.expected.size && !evaluated,
                         onClick = { chosen = chosen + shape },
                         modifier = Modifier.weight(1f).heightIn(min = 48.dp),
@@ -516,6 +577,7 @@ fun PatternRecallMiniScreen() {
             }
             if (isRecallPhase && !isPaused) {
                 Button(
+                    shape = MaterialTheme.shapes.medium,
                     enabled = chosen.size == trial.expected.size && !evaluated,
                     onClick = { evaluated = true },
                     modifier = Modifier.heightIn(min = 48.dp),
