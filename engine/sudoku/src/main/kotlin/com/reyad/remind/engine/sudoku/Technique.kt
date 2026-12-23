@@ -10,6 +10,20 @@ public enum class Technique(public val id: String, public val version: Int, inte
     LOCKED_CANDIDATES("locked_candidates", 1, LockedCandidates),
     NAKED_PAIR("naked_pair", 1, NakedSubset(2)),
     HIDDEN_PAIR("hidden_pair", 1, HiddenSubset(2)),
+    NAKED_TRIPLE("naked_triple", 1, NakedSubset(3)),
+    HIDDEN_TRIPLE("hidden_triple", 1, HiddenSubset(3)),
+    NAKED_QUAD("naked_quad", 1, NakedSubset(4)),
+    HIDDEN_QUAD("hidden_quad", 1, HiddenSubset(4)),
+    X_WING("x_wing", 1, BasicFish(2)),
+    SWORDFISH("swordfish", 1, BasicFish(3)),
+    XY_WING("xy_wing", 1, XYWing),
+    XYZ_WING("xyz_wing", 1, XYZWing),
+    JELLYFISH("jellyfish", 1, BasicFish(4)),
+    SIMPLE_COLORING("simple_coloring", 1, SimpleColoring),
+    W_WING("w_wing", 1, WWing),
+    AIC("aic", 1, BoundedAic),
+    GROUPED_AIC("grouped_aic", 1, GroupedAic),
+    FORCING_CHAIN("forcing_chain", 1, ForcingChain),
     ;
 
     /** Key of the localized explanation template. */

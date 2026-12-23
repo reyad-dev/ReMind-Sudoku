@@ -38,6 +38,7 @@ dependencies {
     implementation(project(":core:designsystem"))
     implementation(project(":core:data"))
     implementation(project(":engine:sudoku"))
+    implementation(project(":engine:mindgames"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)

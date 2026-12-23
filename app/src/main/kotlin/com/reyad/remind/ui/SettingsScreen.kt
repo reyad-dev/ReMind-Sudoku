@@ -28,10 +28,15 @@ import androidx.compose.ui.unit.dp
 import com.reyad.remind.AppearanceUiState
 import com.reyad.remind.R
 import com.reyad.remind.core.designsystem.Spacing
+import com.reyad.remind.core.model.DigitStyle
 import com.reyad.remind.core.model.ThemeMode
 
 @Composable
-fun SettingsScreen(appearance: AppearanceUiState, onSelectTheme: (ThemeMode) -> Unit) {
+fun SettingsScreen(
+    appearance: AppearanceUiState,
+    onSelectTheme: (ThemeMode) -> Unit,
+    onSelectDigitStyle: (DigitStyle) -> Unit = {},
+) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -58,6 +63,19 @@ fun SettingsScreen(appearance: AppearanceUiState, onSelectTheme: (ThemeMode) -> 
                 }
             }
         }
+        Text(
+            stringResource(R.string.settings_digits),
+            modifier = Modifier.semantics { heading() },
+            style = MaterialTheme.typography.titleLarge,
+            color = MaterialTheme.colorScheme.onBackground,
+        )
+        Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surface) {
+            Column(Modifier.selectableGroup()) {
+                DigitStyle.entries.forEach { style ->
+                    DigitOption(style, selected = style == appearance.digitStyle) { onSelectDigitStyle(style) }
+                }
+            }
+        }
         if (appearance.saveFailed) {
             Text(
                 stringResource(R.string.settings_save_error),
@@ -66,6 +84,26 @@ fun SettingsScreen(appearance: AppearanceUiState, onSelectTheme: (ThemeMode) -> 
                 color = MaterialTheme.colorScheme.error,
             )
         }
+    }
+}
+
+@Composable
+private fun DigitOption(style: DigitStyle, selected: Boolean, onClick: () -> Unit) {
+    val label = when (style) {
+        DigitStyle.WESTERN -> R.string.digits_western
+        DigitStyle.EASTERN_ARABIC -> R.string.digits_eastern_arabic
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+            .padding(horizontal = Spacing.lg),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.lg),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        RadioButton(selected = selected, onClick = null)
+        Text(stringResource(label), style = MaterialTheme.typography.bodyLarge)
     }
 }
 

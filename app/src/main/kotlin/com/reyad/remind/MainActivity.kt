@@ -28,7 +28,11 @@ class MainActivity : ComponentActivity() {
                 val dark = current.themeMode.isDark(isSystemInDarkTheme())
                 LaunchedEffect(dark) { applySystemBars(dark) }
                 ReMindTheme(darkTheme = dark) {
-                    ReMindApp(appearance = current, onSelectTheme = appearance::selectTheme)
+                    ReMindApp(
+                        appearance = current,
+                        onSelectTheme = appearance::selectTheme,
+                        onSelectDigitStyle = appearance::selectDigitStyle,
+                    )
                 }
             }
         }

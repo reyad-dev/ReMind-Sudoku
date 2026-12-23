@@ -1,6 +1,7 @@
 package com.reyad.remind
 
 import com.reyad.remind.core.model.AppearanceRepository
+import com.reyad.remind.core.model.DigitStyle
 import com.reyad.remind.core.model.ThemeMode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -18,11 +19,17 @@ import java.io.IOException
 class AppearanceViewModelTest {
     private class FakeRepository : AppearanceRepository {
         override val themeMode = MutableStateFlow(ThemeMode.DEFAULT)
+        override val digitStyle = MutableStateFlow(DigitStyle.DEFAULT)
         var failing = false
 
         override suspend fun setThemeMode(mode: ThemeMode) {
             if (failing) throw IOException("disk full")
             themeMode.value = mode
+        }
+
+        override suspend fun setDigitStyle(style: DigitStyle) {
+            if (failing) throw IOException("disk full")
+            digitStyle.value = style
         }
     }
 
@@ -37,14 +44,43 @@ class AppearanceViewModelTest {
     @Test
     fun `failed save keeps the stored theme, reports it, and clears after a retry`() {
         val viewModel = AppearanceViewModel(repository)
-        assertEquals(AppearanceUiState(ThemeMode.LIGHT, saveFailed = false), viewModel.uiState.value)
+        assertEquals(
+            AppearanceUiState(ThemeMode.LIGHT, DigitStyle.WESTERN, saveFailed = false),
+            viewModel.uiState.value,
+        )
 
         repository.failing = true
         viewModel.selectTheme(ThemeMode.DARK)
-        assertEquals(AppearanceUiState(ThemeMode.LIGHT, saveFailed = true), viewModel.uiState.value)
+        assertEquals(
+            AppearanceUiState(ThemeMode.LIGHT, DigitStyle.WESTERN, saveFailed = true),
+            viewModel.uiState.value,
+        )
 
         repository.failing = false
         viewModel.selectTheme(ThemeMode.DARK)
-        assertEquals(AppearanceUiState(ThemeMode.DARK, saveFailed = false), viewModel.uiState.value)
+        assertEquals(
+            AppearanceUiState(ThemeMode.DARK, DigitStyle.WESTERN, saveFailed = false),
+            viewModel.uiState.value,
+        )
+    }
+
+    @Test
+    fun `digit style change persists and recovers from failed save`() {
+        val viewModel = AppearanceViewModel(repository)
+        assertEquals(DigitStyle.WESTERN, viewModel.uiState.value?.digitStyle)
+
+        repository.failing = true
+        viewModel.selectDigitStyle(DigitStyle.EASTERN_ARABIC)
+        assertEquals(
+            AppearanceUiState(ThemeMode.LIGHT, DigitStyle.WESTERN, saveFailed = true),
+            viewModel.uiState.value,
+        )
+
+        repository.failing = false
+        viewModel.selectDigitStyle(DigitStyle.EASTERN_ARABIC)
+        assertEquals(
+            AppearanceUiState(ThemeMode.LIGHT, DigitStyle.EASTERN_ARABIC, saveFailed = false),
+            viewModel.uiState.value,
+        )
     }
 }

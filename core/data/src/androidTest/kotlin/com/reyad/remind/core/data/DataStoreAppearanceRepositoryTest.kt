@@ -3,6 +3,7 @@ package com.reyad.remind.core.data
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.reyad.remind.core.model.DigitStyle
 import com.reyad.remind.core.model.ThemeMode
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -46,6 +47,21 @@ class DataStoreAppearanceRepositoryTest {
         ThemeMode.entries.reversed().forEach { mode ->
             withRepository(file) { it.setThemeMode(mode) }
             assertEquals(mode, withRepository(file) { it.themeMode.first() })
+        }
+    }
+
+    @Test
+    fun cleanInstallUsesWesternDigits() = runBlocking<Unit> {
+        val file = File(folder.root, "clean_digits.preferences_pb")
+        assertEquals(DigitStyle.WESTERN, withRepository(file) { it.digitStyle.first() })
+    }
+
+    @Test
+    fun digitStyleSurvivesReopeningTheStore() = runBlocking<Unit> {
+        val file = File(folder.root, "saved_digits.preferences_pb")
+        DigitStyle.entries.reversed().forEach { style ->
+            withRepository(file) { it.setDigitStyle(style) }
+            assertEquals(style, withRepository(file) { it.digitStyle.first() })
         }
     }
 }

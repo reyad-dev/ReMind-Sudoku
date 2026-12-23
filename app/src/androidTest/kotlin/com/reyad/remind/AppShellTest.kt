@@ -34,6 +34,9 @@ class AppShellTest {
 
     @Test
     fun everyTabOpensItsScreen() {
+        compose.waitUntil(timeoutMillis = 5_000) {
+            compose.onAllNodes(hasText(text(R.string.app_tagline))).fetchSemanticsNodes().isNotEmpty()
+        }
         compose.onNodeWithText(text(R.string.app_tagline)).assertIsDisplayed()
         tab(R.string.nav_settings).performClick()
         compose.onNodeWithText(text(R.string.settings_appearance)).assertIsDisplayed()
@@ -52,6 +55,20 @@ class AppShellTest {
         } finally {
             option(R.string.theme_light).performClick()
             awaitSelected(R.string.theme_light)
+        }
+    }
+
+    @Test
+    fun digitStyleChoiceSurvivesActivityRecreation() {
+        tab(R.string.nav_settings).performClick()
+        try {
+            option(R.string.digits_eastern_arabic).performClick()
+            awaitSelected(R.string.digits_eastern_arabic)
+            compose.activityRule.scenario.recreate()
+            awaitSelected(R.string.digits_eastern_arabic)
+        } finally {
+            option(R.string.digits_western).performClick()
+            awaitSelected(R.string.digits_western)
         }
     }
 }
