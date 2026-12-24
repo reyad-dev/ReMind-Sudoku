@@ -22,6 +22,7 @@ import com.reyad.remind.core.gameapi.Outcome
 import com.reyad.remind.core.gameapi.SessionRules
 import com.reyad.remind.engine.sudoku.BoardSpec
 import com.reyad.remind.engine.sudoku.CandidateMask
+import com.reyad.remind.engine.sudoku.CellDelta
 import com.reyad.remind.engine.sudoku.Difficulty
 import com.reyad.remind.engine.sudoku.DifficultyClassifier
 import com.reyad.remind.engine.sudoku.Grid
@@ -45,6 +46,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 data class ActiveSessionSummary(
@@ -88,6 +91,7 @@ class SudokuGameViewModel @Inject constructor(
 ) : ViewModel() {
 
     private val timer = SessionTimer(clock)
+    private val sessionWrites = Mutex()
     private var generationJob: Job? = null
     private var checkpointJob: Job? = null
     private var currentRevision: Long = 0L
@@ -285,7 +289,11 @@ class SudokuGameViewModel @Inject constructor(
     fun resumeActiveSession() {
         val activeId = _uiState.value.activeSessionSummary?.sessionId ?: return
         viewModelScope.launch {
-            val entity = repository.getSession(activeId) ?: return@launch
+            val savedSession = sessionWrites.withLock {
+                val entity = repository.getSession(activeId) ?: return@withLock null
+                entity to repository.getMoves(activeId)
+            } ?: return@launch
+            val (entity, moves) = savedSession
             val puzzle = repository.getPuzzle(entity.puzzleId) ?: return@launch
             val rulesResult = SessionCodec.decodeRules(entity.rulesSnapshotJson, entity.codecVersion)
             val stateResult = SessionCodec.decodeState(entity.stateJson, entity.codecVersion)
@@ -293,10 +301,11 @@ class SudokuGameViewModel @Inject constructor(
                 _uiState.update { it.copy(generationError = "Saved session could not be decoded.") }
                 return@launch
             }
-            val restored = stateResult.state.toSessionState(rulesResult.state) ?: run {
+            val snapshot = stateResult.state.toSessionState(rulesResult.state) ?: run {
                 _uiState.update { it.copy(generationError = "Saved board data is invalid.") }
                 return@launch
             }
+            val restored = snapshot.restoreHistory(moves, stateResult.state.historyCursor, entity.codecVersion)
             val diff = Difficulty.entries.firstOrNull { it.id == puzzle.difficultyId } ?: Difficulty.EASY
             currentRevision = entity.revision
             currentPuzzleId = puzzle.id
@@ -574,12 +583,10 @@ class SudokuGameViewModel @Inject constructor(
         if (next.outcome == Outcome.COMPLETED) {
             finalizeCompletedSession(sessionId, next, activeMs)
         } else {
-            val addedHistory = next.history.size > prev.history.size || next.historyCursor > prev.historyCursor
-            val lastDelta: MoveDelta? = if (addedHistory && next.historyCursor > 0) {
+            // Redo advances the cursor through an existing row. Only a new move needs an insert.
+            val lastDelta = if (next.moveCount > prev.moveCount && next.historyCursor > prev.historyCursor) {
                 next.history[next.historyCursor - 1]
-            } else {
-                null
-            }
+            } else null
             val moveEntity = lastDelta?.let { delta ->
                 val payloads = delta.changes.map {
                     CellDeltaPayload(it.cell, it.beforeValue, it.afterValue, it.beforeNotes.bits, it.afterNotes.bits)
@@ -595,12 +602,8 @@ class SudokuGameViewModel @Inject constructor(
                     createdAt = clock.utcNowMillis(),
                 )
             }
-            val truncateFrom = if (next.historyCursor < prev.history.size && addedHistory) {
-                next.historyCursor - 1
-            } else {
-                null
-            }
-            persistState(sessionId, next, activeMs, moveEntity, truncateFrom)
+            // Replace the redo tail, including rows left by older builds with an incomplete history.
+            persistState(sessionId, next, activeMs, moveEntity, truncateFrom = moveEntity?.sequence)
         }
     }
 
@@ -611,7 +614,6 @@ class SudokuGameViewModel @Inject constructor(
         move: MoveEntity?,
         truncateFrom: Int?,
     ) {
-        val expected = currentRevision
         val now = clock.utcNowMillis()
         val update = SessionUpdate(
             status = state.outcome.name,
@@ -628,10 +630,17 @@ class SudokuGameViewModel @Inject constructor(
             updatedAt = now,
         )
         viewModelScope.launch {
-            when (val commit = repository.commitAction(sessionId, expected, update, truncateFrom, move)) {
-                is CommitResult.Committed -> currentRevision = commit.session.revision
-                is CommitResult.RevisionConflict -> {
-                    commit.actual?.let { currentRevision = it }
+            sessionWrites.withLock {
+                if (_uiState.value.currentSessionId != sessionId) return@withLock
+                when (val commit = repository.commitAction(sessionId, currentRevision, update, truncateFrom, move)) {
+                    is CommitResult.Committed -> {
+                        if (_uiState.value.currentSessionId == sessionId) currentRevision = commit.session.revision
+                    }
+                    is CommitResult.RevisionConflict -> {
+                        if (_uiState.value.currentSessionId == sessionId) {
+                            commit.actual?.let { currentRevision = it }
+                        }
+                    }
                 }
             }
         }
@@ -642,7 +651,6 @@ class SudokuGameViewModel @Inject constructor(
         state: SudokuSessionState,
         activeMs: Long,
     ) {
-        val expected = currentRevision
         val now = clock.utcNowMillis()
         val diff = _uiState.value.currentDifficulty
         val validatedCompleted = state.board.isSolved() && state.board == state.solution
@@ -662,17 +670,20 @@ class SudokuGameViewModel @Inject constructor(
             finishedAt = now,
         )
         viewModelScope.launch {
-            when (
-                val res = repository.finalizeSession(
+            val res = sessionWrites.withLock {
+                if (_uiState.value.currentSessionId != sessionId) return@withLock null
+                repository.finalizeSession(
                     sessionId = sessionId,
-                    expectedRevision = expected,
+                    expectedRevision = currentRevision,
                     finalUpdate = update,
                     cohortKey = "$GAME_ID/$RULESET_ID/9/${diff.id}",
                     scoringVersion = SCORING_VERSION,
                     finishedAt = now,
                     validatedCompleted = validatedCompleted,
                 )
-            ) {
+            } ?: return@launch
+            if (_uiState.value.currentSessionId != sessionId) return@launch
+            when (res) {
                 is FinalizeResult.Finalized -> {
                     currentRevision = res.session.revision
                     _uiState.update { it.copy(finalizedRanked = res.result.ranked) }
@@ -732,6 +743,59 @@ class SudokuGameViewModel @Inject constructor(
             assisted = assisted,
             nextHintSequenceId = nextHintSequenceId,
         )
+    }
+
+    private fun SudokuSessionState.restoreHistory(
+        moves: List<MoveEntity>,
+        cursor: Int,
+        version: Int,
+    ): SudokuSessionState {
+        if (cursor !in 0..moves.size) return this
+        val noteBits = 0..CandidateMask.all(spec.size).bits
+        val restoredHistory = moves.mapIndexed { sequence, move ->
+            if (move.sequence != sequence) return this
+            val changes = (SessionCodec.decodeDeltas(move.afterDeltaJson, version) as? DecodeResult.Valid)
+                ?.state ?: return this
+            MoveDelta(move.actionType, changes.map { change ->
+                if (change.cell !in 0 until spec.cellCount || isGiven(change.cell) ||
+                    change.beforeValue !in 0..spec.size || change.afterValue !in 0..spec.size ||
+                    change.beforeNotesBits !in noteBits || change.afterNotesBits !in noteBits
+                ) return this
+                CellDelta(
+                    change.cell,
+                    change.beforeValue,
+                    change.afterValue,
+                    CandidateMask(change.beforeNotesBits),
+                    CandidateMask(change.afterNotesBits),
+                )
+            })
+        }
+        // Older builds could save a snapshot while skipping a move row. Keep the snapshot if its
+        // history cannot be replayed consistently in both directions.
+        if (!matchesHistory(restoredHistory.take(cursor).asReversed(), undo = true) ||
+            !matchesHistory(restoredHistory.drop(cursor), undo = false)
+        ) return this
+        return copy(history = restoredHistory, historyCursor = cursor)
+    }
+
+    private fun SudokuSessionState.matchesHistory(moves: List<MoveDelta>, undo: Boolean): Boolean {
+        val values = board.values.toMutableList()
+        val candidates = notes.toMutableList()
+        for (move in moves) {
+            for (change in move.changes) {
+                val cell = change.cell
+                if (undo) {
+                    if (values[cell] != change.afterValue || candidates[cell] != change.afterNotes) return false
+                    values[cell] = change.beforeValue
+                    candidates[cell] = change.beforeNotes
+                } else {
+                    if (values[cell] != change.beforeValue || candidates[cell] != change.beforeNotes) return false
+                    values[cell] = change.afterValue
+                    candidates[cell] = change.afterNotes
+                }
+            }
+        }
+        return true
     }
 
     companion object {
