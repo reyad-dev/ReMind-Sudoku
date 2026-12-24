@@ -39,7 +39,6 @@ The app opens in Arabic. To use English, open the last tab, **الإعدادات
 ### Known limits
 
 - Chess Tactics, Sliding Cars, Sokoban, Route Planning, Tangram, Connect Paths and Futoshiki have one built-in puzzle each. Binary Puzzle, Kakuro and Target Number have only a few.
-- Two of the three Kakuro puzzles have more than one solution.
 - The digit style setting does not apply to the mind games yet.
 - There is no backup. Uninstalling the app deletes your progress.
 
@@ -98,7 +97,6 @@ Bug reports, new puzzles for the games with only one, and tests on real phones a
 ### حدود معروفة
 
 - في تكتيكات الشطرنج وانزلاق السيارات وسوكوبان وتخطيط المسار والتانجرام وتوصيل المسارات وفوتوشيكي لغز واحد لكل لعبة، وفي اللغز الثنائي وكاكورو والرقم المستهدف عدد قليل.
-- اثنان من ألغاز كاكورو الثلاثة لهما أكثر من حل.
 - لا يصل اختيار شكل الأرقام إلى ألعاب الذكاء بعد.
 - لا يوجد نسخ احتياطي، وحذف التطبيق يحذف تقدمك.
 

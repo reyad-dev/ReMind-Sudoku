@@ -19,3 +19,6 @@
 | Release | Local debug APK, then signed AAB only after approval | Required |
 
 Open decisions that do not block M0: final logo, final palette, package ID before Play, whether app icon uses abstract brain or grid. Use temporary text/vector mark; never use Easybrain brand. Confirm public listing and signing independently. No exact competitor levels/database available. No Vercel, server, AI API or login needed.
+
+## ADR-008 · Guided Sudoku hints (2026-12-24)
+Show the focus area, the rule and the result in three separate views. The third view offers a separate Apply action. The engine rejects early application of logical hints. The guide may be closed at any point. This preserves the four interactions described in docs/04 while letting players act manually.

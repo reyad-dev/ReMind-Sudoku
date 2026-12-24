@@ -133,6 +133,8 @@ public object SudokuReducer {
             SudokuAction.ContinuePractice -> continuePractice(state)
             SudokuAction.Abandon -> abandon(state)
             SudokuAction.RequestHint -> requestHint(state, hintProvider)
+            SudokuAction.DismissHint -> if (state.activeHint == null) ActionResult.NoOp
+                else ActionResult.Accepted(state.copy(activeHint = null))
             is SudokuAction.AdvanceHint -> advanceHint(state, action.expectedSequenceId, action.expectedStateHash)
             is SudokuAction.ApplyHint -> applyHint(state, action.expectedSequenceId, action.expectedStateHash)
             is SudokuAction.RevealCell -> revealCell(state, action.cell)
@@ -255,19 +257,21 @@ public object SudokuReducer {
             return ActionResult.Rejected("Cannot erase a given cell: $cell")
         }
         val beforeValue = state.board[cell]
-        if (beforeValue == Grid.EMPTY) {
+        val beforeNotes = state.notes[cell]
+        if (beforeValue == Grid.EMPTY && beforeNotes.isEmpty) {
             return ActionResult.NoOp
         }
         val delta = MoveDelta(
             actionType = "ERASE",
             changes = listOf(
-                CellDelta(cell, beforeValue, Grid.EMPTY, state.notes[cell], state.notes[cell]),
+                CellDelta(cell, beforeValue, Grid.EMPTY, beforeNotes, CandidateMask.EMPTY),
             ),
         )
         val nextHistory = state.history.take(state.historyCursor) + delta
         return ActionResult.Accepted(
             state.copy(
                 board = state.board.with(cell, Grid.EMPTY),
+                notes = state.notes.toMutableList().also { it[cell] = CandidateMask.EMPTY },
                 selectedCell = cell,
                 moveCount = state.moveCount + 1,
                 history = nextHistory,
@@ -454,6 +458,9 @@ public object SudokuReducer {
                 )
             }
             is HintContent.LogicalStep -> {
+                if (hint.stage != HintStage.EXPLAIN && hint.stage != HintStage.APPLY) {
+                    return ActionResult.Rejected("Read the hint explanation before applying it")
+                }
                 val step = content.step
                 if (step.placements.isNotEmpty()) {
                     val placement = step.placements.first()

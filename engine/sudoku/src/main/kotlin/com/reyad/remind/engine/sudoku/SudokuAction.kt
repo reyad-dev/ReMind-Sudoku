@@ -17,6 +17,7 @@ public sealed interface SudokuAction {
     public data object ContinuePractice : SudokuAction
     public data object Abandon : SudokuAction
     public data object RequestHint : SudokuAction
+    public data object DismissHint : SudokuAction
     public data class AdvanceHint(val expectedSequenceId: Long, val expectedStateHash: Long) : SudokuAction
     public data class ApplyHint(val expectedSequenceId: Long, val expectedStateHash: Long) : SudokuAction
     public data class RevealCell(val cell: Int) : SudokuAction
