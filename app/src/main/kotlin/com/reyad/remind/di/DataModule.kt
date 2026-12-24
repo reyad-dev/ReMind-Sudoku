@@ -16,6 +16,7 @@ import com.reyad.remind.core.data.db.MindGameResultDao
 import com.reyad.remind.core.data.db.ReMindDatabase
 import com.reyad.remind.core.gameapi.Clock
 import com.reyad.remind.core.model.AppearanceRepository
+import com.reyad.remind.engine.sudoku.BundledPuzzleBank
 import com.reyad.remind.engine.sudoku.HintProvider
 import com.reyad.remind.engine.sudoku.PuzzleCache
 import com.reyad.remind.engine.sudoku.TieredPuzzleGenerator
@@ -67,7 +68,7 @@ object DataModule {
     @Provides
     @Singleton
     fun tieredPuzzleGenerator(): TieredPuzzleGenerator =
-        TieredPuzzleGenerator(cache = PuzzleCache())
+        TieredPuzzleGenerator(cache = PuzzleCache(), bundledBank = BundledPuzzleBank())
 
     @Provides
     @Singleton

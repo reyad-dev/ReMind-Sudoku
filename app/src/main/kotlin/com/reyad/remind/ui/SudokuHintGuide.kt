@@ -32,10 +32,23 @@ import com.reyad.remind.engine.sudoku.SudokuSessionState
 import com.reyad.remind.engine.sudoku.Technique
 import com.reyad.remind.engine.sudoku.UnitKind
 
+/** A placed digit at [from] that keeps the same digit out of [to]. */
+internal data class HintLink(val from: Int, val to: Int)
+
+/** What the board draws for a hint. Each stage adds signs; only the last one shows the answer. */
 internal data class HintMarks(
     val focus: Set<Int> = emptySet(),
     val evidence: Set<Int> = emptySet(),
     val result: Set<Int> = emptySet(),
+    /** Empty cells that cannot take the digit, drawn with a cross. */
+    val crossed: Set<Int> = emptySet(),
+    val links: List<HintLink> = emptyList(),
+    /** Candidates that form the pattern, by cell. */
+    val follow: Map<Int, Set<Int>> = emptyMap(),
+    /** Candidates the step removes, by cell. */
+    val struck: Map<Int, Set<Int>> = emptyMap(),
+    /** The digit to place, by cell. */
+    val answer: Map<Int, Int> = emptyMap(),
 )
 
 internal fun SudokuSessionState.hintMarks(): HintMarks {
@@ -43,26 +56,51 @@ internal fun SudokuSessionState.hintMarks(): HintMarks {
     return when (val content = hint.content) {
         is HintContent.WrongEntry -> HintMarks(result = setOf(content.cell))
         is HintContent.Unavailable -> HintMarks()
-        is HintContent.LogicalStep -> {
-            val step = content.step
-            val focus = step.units.firstOrNull()?.cells?.toSet()
-                ?: step.premises.mapTo(mutableSetOf()) { it.cell }
-            val evidence = when (step.technique) {
-                Technique.NAKED_SINGLE -> spec.peers(step.placements.single().cell).filter { board[it] != 0 }.toSet()
-                Technique.HIDDEN_SINGLE -> step.premises.map { it.cell }.toSet() - step.placements.single().cell
-                else -> step.pattern.mapTo(mutableSetOf()) { it.cell }
-            }
-            when (hint.stage) {
-                HintStage.FOCUS_UNIT -> HintMarks(focus = focus)
-                HintStage.IDENTIFY_RULE -> HintMarks(focus = focus, evidence = evidence)
-                HintStage.EXPLAIN, HintStage.APPLY -> HintMarks(
-                    focus = focus,
-                    evidence = evidence,
-                    result = (step.placements + step.eliminations).mapTo(mutableSetOf()) { it.cell },
-                )
-            }
-        }
+        is HintContent.LogicalStep -> stepMarks(content.step, hint.stage)
     }
+}
+
+private fun SudokuSessionState.stepMarks(step: Step, stage: HintStage): HintMarks {
+    val focus = HintMarks(
+        focus = step.units.firstOrNull()?.cells?.toSet() ?: step.premises.mapTo(mutableSetOf()) { it.cell },
+    )
+    if (stage == HintStage.FOCUS_UNIT) return focus
+
+    val placement = step.placements.firstOrNull()
+    val rule = when {
+        placement == null -> focus.copy(
+            evidence = step.pattern.mapTo(mutableSetOf()) { it.cell },
+            follow = step.pattern.groupBy({ it.cell }, { it.value }).mapValues { it.value.toSet() },
+        )
+        // One example of each digit that is already used is enough to follow the argument.
+        step.technique == Technique.NAKED_SINGLE -> focus.copy(
+            evidence = spec.peers(placement.cell).filter { board[it] != 0 }.distinctBy { board[it] }.toSet(),
+        )
+        else -> hiddenSingleMarks(focus, step, placement.cell, placement.value)
+    }
+    if (stage == HintStage.IDENTIFY_RULE) return rule
+
+    return rule.copy(
+        result = (step.placements + step.eliminations).mapTo(mutableSetOf()) { it.cell },
+        struck = step.eliminations.groupBy({ it.cell }, { it.value }).mapValues { it.value.toSet() },
+        answer = step.placements.associate { it.cell to it.value },
+    )
+}
+
+/** Finds the fewest placed digits that explain why the other cells of the unit are closed. */
+private fun SudokuSessionState.hiddenSingleMarks(base: HintMarks, step: Step, target: Int, digit: Int): HintMarks {
+    val closed = step.premises.map { it.cell }.filter { it != target }
+    val open = closed.toMutableSet()
+    val links = mutableListOf<HintLink>()
+    while (true) {
+        val source = (0 until spec.cellCount).filter { board[it] == digit }
+            .maxByOrNull { from -> spec.peers(from).count { it in open } } ?: break
+        val reached = spec.peers(source).filter { it in open }
+        if (reached.isEmpty()) break
+        reached.forEach { links += HintLink(source, it) }
+        open -= reached.toSet()
+    }
+    return base.copy(evidence = links.mapTo(mutableSetOf()) { it.from }, crossed = closed.toSet(), links = links)
 }
 
 @Composable
@@ -169,7 +207,8 @@ private fun LogicalHintText(step: Step, stage: HintStage) {
         HintStage.IDENTIFY_RULE -> {
             Text(stringResource(step.technique.labelRes()), fontWeight = FontWeight.SemiBold)
             Text(stringResource(step.technique.hintRuleRes()))
-            if (step.placements.isEmpty() && step.pattern.isNotEmpty()) {
+            val showsDigit = step.placements.isEmpty() || step.technique == Technique.HIDDEN_SINGLE
+            if (showsDigit && step.pattern.isNotEmpty()) {
                 val patternDigits = step.pattern.map { it.value }.distinct().sorted()
                 Text(stringResource(R.string.game_hint_pattern_digits, patternDigits.joinToString(" / ") { digits.format(it) }))
             }

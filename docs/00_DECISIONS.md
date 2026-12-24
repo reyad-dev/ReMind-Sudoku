@@ -22,3 +22,6 @@ Open decisions that do not block M0: final logo, final palette, package ID befor
 
 ## ADR-008 · Guided Sudoku hints (2026-12-24)
 Show the focus area, the rule and the result in three separate views. The third view offers a separate Apply action. The engine rejects early application of logical hints. The guide may be closed at any point. This preserves the four interactions described in docs/04 while letting players act manually.
+
+## ADR-009 · Bundled puzzles for Medium, Hard and Expert (2026-12-24)
+Only about 1 in 180 generated boards is rated Hard, so a search of 200 boards often took many seconds and failed about one time in three. These three tiers now draw from 200 bundled puzzles (`BundledPuzzleBank`, version 1001), rearranged by digit, row, column and transpose, then solved and rated again on the device. Fast and Easy are still generated. Tests prove uniqueness and tier for every entry and for 300 rearranged draws. No tier is ever substituted for another.

@@ -21,15 +21,7 @@ class SudokuHintGuideTest {
 
     @Test
     fun highlightsProgressAndOnlyTheFinalApplyChangesTheBoard() {
-        compose.onNodeWithContentDescription(text(R.string.difficulty_fast)).performClick()
-        val start = compose.activity.getString(R.string.home_start_level, text(R.string.difficulty_fast))
-        compose.onNodeWithText(start).performScrollTo().performClick()
-        if (compose.onAllNodes(hasText(text(R.string.home_replace_confirm))).fetchSemanticsNodes().isNotEmpty()) {
-            action(R.string.home_replace_confirm).performClick()
-        }
-        compose.waitUntil(timeoutMillis = 30_000) {
-            compose.onAllNodes(hasText(text(R.string.game_hint))).fetchSemanticsNodes().isNotEmpty()
-        }
+        startGame(R.string.difficulty_fast)
         action(R.string.game_hint).performScrollTo().performClick()
 
         action(R.string.game_hint_stage_focus).assertExists()
@@ -52,6 +44,36 @@ class SudokuHintGuideTest {
         action(R.string.game_hint_stage_result).assertDoesNotExist()
         compose.onNodeWithText(text(R.string.game_undo)).performScrollTo().performClick()
         action(R.string.game_undo).assertIsNotEnabled()
+    }
+
+    /** Removing candidates changes no cell, so the same hint used to come back for ever. */
+    @Test
+    fun hintsMoveOnAfterRemovingCandidates() {
+        startGame(R.string.difficulty_medium)
+        var removed = false
+        repeat(60) {
+            action(R.string.game_hint).performScrollTo().performClick()
+            repeat(2) { action(R.string.game_hint_next).performScrollTo().performClick() }
+            val removes = shown(R.string.game_hint_notes_only) || shown(R.string.game_hint_more_eliminations)
+            action(R.string.game_hint_apply).performScrollTo().performClick()
+            if (removed && !removes) return
+            removed = removed || removes
+        }
+        throw AssertionError("No digit was placed after a hint that removes candidates")
+    }
+
+    private fun shown(id: Int) = compose.onAllNodes(hasText(text(id))).fetchSemanticsNodes().isNotEmpty()
+
+    private fun startGame(level: Int) {
+        compose.onNodeWithContentDescription(text(level)).performClick()
+        val start = compose.activity.getString(R.string.home_start_level, text(level))
+        compose.onNodeWithText(start).performScrollTo().performClick()
+        if (compose.onAllNodes(hasText(text(R.string.home_replace_confirm))).fetchSemanticsNodes().isNotEmpty()) {
+            action(R.string.home_replace_confirm).performClick()
+        }
+        compose.waitUntil(timeoutMillis = 30_000) {
+            compose.onAllNodes(hasText(text(R.string.game_hint))).fetchSemanticsNodes().isNotEmpty()
+        }
     }
 
     private fun text(id: Int): String = compose.activity.getString(id)

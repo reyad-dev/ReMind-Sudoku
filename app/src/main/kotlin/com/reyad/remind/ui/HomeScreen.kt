@@ -117,7 +117,7 @@ fun HomeScreen(
         }
 
         // Recoverable error state
-        uiState.generationError?.let { error ->
+        if (uiState.generationError != null) {
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(
@@ -129,7 +129,7 @@ fun HomeScreen(
                     verticalArrangement = Arrangement.spacedBy(Spacing.sm),
                 ) {
                     Text(
-                        error,
+                        stringResource(R.string.home_game_error),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onErrorContainer,
                     )

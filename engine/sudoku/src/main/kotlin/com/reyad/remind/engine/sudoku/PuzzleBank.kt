@@ -79,6 +79,7 @@ public class PuzzleCache(public val maxPerTier: Int = DEFAULT_MAX_PER_TIER) {
 
 /**
  * Generates puzzles targeting an exact [Difficulty] with bounded retries and no silent downgrade.
+ * Tiers in [bundledBank] are served from it at once.
  * Falls back only to [fallbackBank] entries matching the exact same spec, tier, and generator version.
  */
 public class TieredPuzzleGenerator(
@@ -86,6 +87,7 @@ public class TieredPuzzleGenerator(
     private val classifier: DifficultyClassifier = DifficultyClassifier(),
     private val fallbackBank: FallbackPuzzleBank = InMemoryFallbackBank(),
     private val cache: PuzzleCache? = null,
+    private val bundledBank: BundledPuzzleBank? = null,
 ) {
     public suspend fun generate(
         spec: BoardSpec,
@@ -96,6 +98,7 @@ public class TieredPuzzleGenerator(
         perAttemptBudgetMillis: Long = PuzzleGenerator.DEFAULT_BUDGET_MILLIS,
     ): GenerationResult<ClassifiedPuzzle> {
         require(maxAttempts > 0) { "maxAttempts must be positive: $maxAttempts" }
+        bundledBank?.draw(spec, target, baseSeed, excludedFingerprints)?.let { return GenerationResult.Success(it) }
         cache?.take(spec, target, excludedFingerprints)?.let { return GenerationResult.Success(it) }
 
         val random = SeededRandom(baseSeed)

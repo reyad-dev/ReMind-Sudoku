@@ -15,12 +15,12 @@ A free Sudoku and brain games app for Android, in Arabic and English. No ads, no
 
 ## English
 
-> **Early release (0.1.0).** It has been tested on an Android emulator, not yet on a range of real phones or with TalkBack. If something breaks, please [open an issue](../../issues).
+> **Early release (0.1.1).** It has been tested on an Android emulator, not yet on a range of real phones or with TalkBack. If something breaks, please [open an issue](../../issues).
 
 ### What you get
 
-- **Classic 9×9 Sudoku** in five levels: Fast, Easy, Medium, Hard and Expert. Puzzles are generated on your phone, and each one is checked to have exactly one solution.
-- **Hints that explain.** A hint shows where to look, names the technique, then explains the step.
+- **Classic 9×9 Sudoku** in five levels: Fast, Easy, Medium, Hard and Expert. Fast and Easy puzzles are generated on your phone. The harder levels rearrange a built-in set of tested puzzles, so they open at once. Every puzzle has exactly one solution.
+- **Hints that explain.** A hint shows where to look, marks the cells that rule a digit out, then explains the step. Each digit key shows how many are left.
 - **Notes, undo, redo and automatic saving**, so you can stop and continue later.
 - **30 mind games** covering logic, numbers, memory, attention and spatial puzzles.
 - **A training plan** built from your own results on the device.
@@ -75,12 +75,12 @@ Bug reports, new puzzles for the games with only one, and tests on real phones a
 
 لعبة سودوكو وألعاب ذكاء مجانية للأندرويد، بالعربية والإنجليزية، بلا إعلانات ولا حساب ولا إذن إنترنت.
 
-> **إصدار مبكر (0.1.0).** جُرّب التطبيق على محاكي أندرويد، ولم يُجرّب بعد على هواتف حقيقية متنوعة أو مع قارئ الشاشة. إذا واجهت مشكلة [فأخبرنا بها هنا](../../issues).
+> **إصدار مبكر (0.1.1).** جُرّب التطبيق على محاكي أندرويد، ولم يُجرّب بعد على هواتف حقيقية متنوعة أو مع قارئ الشاشة. إذا واجهت مشكلة [فأخبرنا بها هنا](../../issues).
 
 ### ما الذي ستجده
 
-- **سودوكو كلاسيكي 9×9** بخمسة مستويات: سريع وسهل ومتوسط وصعب وخبير. تُولَّد الألغاز على هاتفك، ويُتحقق من أن لكل لغز حلًا واحدًا.
-- **تلميحات تشرح:** يحدد التلميح مكان النظر، ثم اسم الطريقة، ثم يشرح الخطوة.
+- **سودوكو كلاسيكي 9×9** بخمسة مستويات: سريع وسهل ومتوسط وصعب وخبير. تُولَّد ألغاز السريع والسهل على هاتفك، وتعيد المستويات الأصعب ترتيب مجموعة ألغاز مجرّبة داخل التطبيق فتفتح فورًا. ولكل لغز حل واحد.
+- **تلميحات تشرح:** يحدد التلميح مكان النظر، ثم يضع علامات على الخلايا المستبعدة، ثم يشرح الخطوة. ويظهر تحت كل رقم عدد المتبقي منه.
 - **ملاحظات وتراجع وإعادة وحفظ تلقائي** لتكمل من حيث توقفت.
 - **30 لعبة ذكاء** في المنطق والأرقام والذاكرة والانتباه والأشكال.
 - **خطة تدريب** مبنية على نتائجك المحفوظة على جهازك.

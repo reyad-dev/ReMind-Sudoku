@@ -60,7 +60,12 @@ public class HintProvider(
         if (derived.hasContradiction()) {
             return HintContent.Unavailable("Board has a contradiction; fix errors first")
         }
-        val step = logicalSolver.next(derived)
+        // An undetected wrong entry can make an earlier elimination false, so each is checked again.
+        val ruledOut = state.ruledOut.filter { (cell, value) ->
+            value != state.solution[cell] && value in derived.candidates(cell)
+        }
+        val step = logicalSolver.next(derived.without(ruledOut))
+            ?: logicalSolver.next(derived)
             ?: return HintContent.Unavailable("No supported logical step from current board")
         return HintContent.LogicalStep(step)
     }

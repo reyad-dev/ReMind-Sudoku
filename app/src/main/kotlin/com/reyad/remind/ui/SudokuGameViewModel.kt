@@ -97,6 +97,7 @@ class SudokuGameViewModel @Inject constructor(
     private var currentRevision: Long = 0L
     private var currentPuzzleId: String? = null
     private var currentPuzzleSeed: Long = 0L
+    private var currentGeneratorVersion: Int = PuzzleGenerator.VERSION
 
     private val _uiState = MutableStateFlow(SudokuUiState())
     val uiState: StateFlow<SudokuUiState> = _uiState.asStateFlow()
@@ -206,7 +207,7 @@ class SudokuGameViewModel @Inject constructor(
                         rulesetId = RULESET_ID,
                         size = BoardSpec.CLASSIC_9.size,
                         difficultyId = classified.classification.difficulty.id,
-                        generatorVersion = PuzzleGenerator.VERSION,
+                        generatorVersion = puzzle.generatorVersion,
                         difficultyVersion = DifficultyClassifier.MODEL_VERSION,
                         seed = puzzle.seed,
                         fingerprint = classified.fingerprint,
@@ -241,6 +242,7 @@ class SudokuGameViewModel @Inject constructor(
                     currentRevision = 0L
                     currentPuzzleId = puzzleId
                     currentPuzzleSeed = puzzle.seed
+                    currentGeneratorVersion = puzzle.generatorVersion
                     timer.restore(0L)
                     _uiState.update {
                         it.copy(
@@ -310,6 +312,7 @@ class SudokuGameViewModel @Inject constructor(
             currentRevision = entity.revision
             currentPuzzleId = puzzle.id
             currentPuzzleSeed = puzzle.seed
+            currentGeneratorVersion = puzzle.generatorVersion
             timer.restore(entity.activeMs)
             val normalized = if (restored.outcome == Outcome.PAUSED) {
                 (SudokuReducer.reduce(restored, SudokuAction.Resume) as? ActionResult.Accepted)?.state ?: restored
@@ -465,7 +468,7 @@ class SudokuGameViewModel @Inject constructor(
         val state = _uiState.value.session ?: return
         val oldSessionId = _uiState.value.currentSessionId ?: return
         val difficulty = _uiState.value.currentDifficulty
-        val puzzle = SudokuPuzzle(state.givens, state.solution, currentPuzzleSeed, PuzzleGenerator.VERSION)
+        val puzzle = SudokuPuzzle(state.givens, state.solution, currentPuzzleSeed, currentGeneratorVersion)
         _uiState.update { it.copy(showRestartConfirm = false, showReviewBoard = false, noteMode = false) }
         stopCheckpointLoop()
         timer.restore(0L)
@@ -503,7 +506,7 @@ class SudokuGameViewModel @Inject constructor(
                     rulesetId = RULESET_ID,
                     size = BoardSpec.CLASSIC_9.size,
                     difficultyId = difficulty.id,
-                    generatorVersion = PuzzleGenerator.VERSION,
+                    generatorVersion = currentGeneratorVersion,
                     difficultyVersion = DifficultyClassifier.MODEL_VERSION,
                     seed = currentPuzzleSeed,
                     fingerprint = "${currentPuzzleSeed}_${difficulty.id}",

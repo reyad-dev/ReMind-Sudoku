@@ -45,6 +45,8 @@ public data class SudokuSessionState(
     val assisted: Boolean = false,
     val activeHint: HintState? = null,
     val nextHintSequenceId: Long = 1L,
+    /** Candidates removed by applied hints, so the next hint moves on instead of repeating them. */
+    val ruledOut: Set<Candidate> = emptySet(),
 ) {
     public val spec: BoardSpec get() = givens.spec
     public val canUndo: Boolean get() = historyCursor > 0
@@ -512,6 +514,7 @@ public object SudokuReducer {
                             moveCount = if (changes.isNotEmpty()) state.moveCount + 1 else state.moveCount,
                             history = nextHistory,
                             historyCursor = nextCursor,
+                            ruledOut = state.ruledOut + step.eliminations,
                             assisted = true,
                             activeHint = null,
                         ),

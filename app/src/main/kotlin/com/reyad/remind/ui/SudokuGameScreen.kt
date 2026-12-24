@@ -41,11 +41,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected as semanticsSelected
@@ -53,6 +55,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -262,6 +265,7 @@ fun SudokuGameScreen(
                 val canErase = session.selectedCell?.let {
                     !session.isGiven(it) && (session.board[it] != 0 || !session.notesOf(it).isEmpty)
                 } == true
+                val placed = session.board.values.groupingBy { it }.eachCount()
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                     Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         (1..10).chunked(if (useSplitPad) 5 else 10).forEach { keys ->
@@ -271,6 +275,7 @@ fun SudokuGameScreen(
                                         DigitKey(
                                             digit = key,
                                             noteMode = uiState.noteMode,
+                                            remaining = (9 - (placed[key] ?: 0)).coerceAtLeast(0),
                                             onClick = { onEnterDigit(key) },
                                             modifier = Modifier.weight(1f),
                                         )
@@ -399,17 +404,36 @@ fun SudokuGameScreen(
 private fun DigitKey(
     digit: Int,
     noteMode: Boolean,
+    remaining: Int,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val digitStyle = LocalDigitStyle.current
     val cd = stringResource(R.string.game_digit_cd, digit)
-    PadKey(enabled = true, onClick = onClick, modifier = modifier.semantics { contentDescription = cd }) {
-        Text(
-            text = digitStyle.format(digit),
-            style = if (noteMode) MaterialTheme.typography.titleMedium else MaterialTheme.typography.headlineSmall,
-            color = LocalBoardColors.current.entered,
-        )
+    val left = digitStyle.format(stringResource(R.string.game_digit_remaining, remaining))
+    // A finished digit has nowhere to go, but its notes can still be edited.
+    val enabled = noteMode || remaining > 0
+    PadKey(
+        enabled = enabled,
+        onClick = onClick,
+        modifier = modifier.semantics {
+            contentDescription = cd
+            stateDescription = left
+        },
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                text = digitStyle.format(digit),
+                style = if (noteMode) MaterialTheme.typography.titleMedium else MaterialTheme.typography.headlineSmall,
+                color = LocalBoardColors.current.entered.copy(alpha = if (remaining > 0) 1f else 0.38f),
+            )
+            Text(
+                text = if (remaining > 0) digitStyle.format(remaining) else "✓",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.clearAndSetSemantics { },
+            )
+        }
     }
 }
 
@@ -481,6 +505,8 @@ private fun SudokuBoard(
     val selected = session.selectedCell
     val selectedVal = selected?.let { session.board[it] } ?: 0
     val hint = session.hintMarks()
+    // The hint's own signs replace the selection colours while it is open.
+    val guiding = hint.focus.isNotEmpty()
 
     BoxWithConstraints(
         modifier = modifier
@@ -516,6 +542,26 @@ private fun SudokuBoard(
                     drawLine(color, Offset(i * step, 0f), Offset(i * step, size.height), width)
                     drawLine(color, Offset(0f, i * step), Offset(size.width, i * step), width)
                 }
+            }
+            fun center(cell: Int) = Offset((cell % 9 + 0.5f) * step, (cell / 9 + 0.5f) * step)
+            for ((from, to) in hint.links) {
+                // Cells that only share a box have no straight path, so the cross alone marks them.
+                if (from / 9 != to / 9 && from % 9 != to % 9) continue
+                val next = if (from / 9 == to / 9) 1 else 9
+                val stride = if (to > from) next else -next
+                val half = (center(from + stride) - center(from)) / 2f
+                // Broken at filled cells, so a line never runs through a digit.
+                for (cell in generateSequence(from + stride) { it + stride }.takeWhile { it != to }) {
+                    if (session.board[cell] != 0) continue
+                    drawLine(hintFocusColor, center(cell) - half, center(cell) + half, 2.dp.toPx(), alpha = 0.6f)
+                }
+                drawLine(hintFocusColor, center(to) - half, center(to), 2.dp.toPx(), alpha = 0.6f)
+            }
+            for (cell in hint.crossed) {
+                val c = center(cell)
+                val arm = step * 0.17f
+                drawLine(errorColor, c + Offset(-arm, -arm), c + Offset(arm, arm), 2.dp.toPx(), StrokeCap.Round)
+                drawLine(errorColor, c + Offset(-arm, arm), c + Offset(arm, -arm), 2.dp.toPx(), StrokeCap.Round)
             }
             val inset = 1.5.dp.toPx()
             for (cell in hint.focus) {
@@ -553,16 +599,17 @@ private fun SudokuBoard(
                         val hintLabel = when {
                             isResult -> stringResource(R.string.game_hint_cell_result)
                             isEvidence -> stringResource(R.string.game_hint_cell_evidence)
+                            cell in hint.crossed -> stringResource(R.string.game_hint_cell_crossed)
                             isFocus -> stringResource(R.string.game_hint_cell_focus)
                             else -> null
                         }
 
                         val bgColor = when {
                             isError -> boardColors.errorFill
-                            isSelected -> boardColors.selected
+                            isSelected && !guiding -> boardColors.selected
                             isFocus || isEvidence || isResult -> hintFill
-                            isSameDigit -> boardColors.same
-                            isPeer -> boardColors.peer
+                            isSameDigit && !guiding -> boardColors.same
+                            isPeer && !guiding -> boardColors.peer
                             else -> boardColors.cell
                         }
 
@@ -586,7 +633,7 @@ private fun SudokuBoard(
                                 .aspectRatio(1f)
                                 .background(bgColor)
                                 .then(
-                                    if (isSelected) Modifier.border(2.dp, primaryColor)
+                                    if (isSelected && !guiding) Modifier.border(2.dp, primaryColor)
                                     else Modifier,
                                 )
                                 .clickable(role = Role.Button) { onSelectCell(cell) }
@@ -619,8 +666,17 @@ private fun SudokuBoard(
                                             .background(errorColor),
                                     )
                                 }
-                            } else {
-                                if (!mask.isEmpty) {
+                            } else if (cell in hint.answer) {
+                                Text(
+                                    text = digitStyle.format(hint.answer.getValue(cell)),
+                                    color = hintResultColor,
+                                    style = digitText,
+                                    fontWeight = FontWeight.Medium,
+                                )
+                            } else if (cell !in hint.crossed) {
+                                val follow = hint.follow[cell].orEmpty()
+                                val struck = hint.struck[cell].orEmpty()
+                                if (!mask.isEmpty || follow.isNotEmpty() || struck.isNotEmpty()) {
                                     Column(modifier = Modifier.fillMaxSize().padding(2.dp)) {
                                         for (nr in 0 until 3) {
                                             Row(modifier = Modifier.weight(1f).fillMaxWidth()) {
@@ -630,11 +686,26 @@ private fun SudokuBoard(
                                                         modifier = Modifier.weight(1f).fillMaxHeight(),
                                                         contentAlignment = Alignment.Center,
                                                     ) {
-                                                        if (d in mask) {
+                                                        val sameNote = !guiding && d == selectedVal && d in mask
+                                                        if (d in mask || d in follow || d in struck) {
                                                             Text(
                                                                 text = digitStyle.format(d),
                                                                 style = noteText,
-                                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                                color = when {
+                                                                    d in struck -> errorColor
+                                                                    d in follow || sameNote -> primaryColor
+                                                                    else -> MaterialTheme.colorScheme.onSurfaceVariant
+                                                                },
+                                                                fontWeight = if (d in struck || d in follow || sameNote) {
+                                                                    FontWeight.Bold
+                                                                } else {
+                                                                    null
+                                                                },
+                                                                textDecoration = if (d in struck) {
+                                                                    TextDecoration.LineThrough
+                                                                } else {
+                                                                    null
+                                                                },
                                                                 maxLines = 1,
                                                             )
                                                         }
