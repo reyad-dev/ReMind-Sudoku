@@ -18,8 +18,6 @@ jobs:
           distribution: microsoft
           java-version: "17"
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb
-      - name: Compile the Android test APKs
-        run: ./gradlew :app:assembleDebugAndroidTest :core:data:assembleDebugAndroidTest
       - name: Prepare an Android 15 phone emulator
         run: |
           sudo chmod a+rw /dev/kvm
@@ -27,7 +25,15 @@ jobs:
           test -x "$sdkmanager_path"
           sdk_tools="$(dirname "$sdkmanager_path")"
           "$sdkmanager_path" "emulator" "system-images;android-35;google_apis;x86_64"
-          echo no | "$sdk_tools/avdmanager" create avd --force --name ReMindPhone --package "system-images;android-35;google_apis;x86_64" --device "pixel_6"
+          export ANDROID_USER_HOME="$RUNNER_TEMP/remind-android"
+          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo "ANDROID_USER_HOME=$ANDROID_USER_HOME" >> "$GITHUB_ENV"
+          echo "ANDROID_AVD_HOME=$ANDROID_AVD_HOME" >> "$GITHUB_ENV"
+          echo no | "$sdk_tools/avdmanager" create avd --force --name ReMindPhone --package "system-images;android-35;google_apis;x86_64" --path "$ANDROID_AVD_HOME/ReMindPhone.avd"
+          "$sdk_tools/avdmanager" list avd
+          test -f "$ANDROID_AVD_HOME/ReMindPhone.ini"
+          "$ANDROID_HOME/emulator/emulator" -list-avds
       - name: Run app and database tests on Android
         run: |
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
