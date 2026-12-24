@@ -583,7 +583,7 @@ fun LogicGridMiniScreen() {
 
 // ── G07 Kakuro ───────────────────────────────────────────────────────────────
 
-private val curatedKakuroPuzzles = listOf(
+internal val curatedKakuroPuzzles = listOf(
     KakuroPuzzle(
         rows = 3,
         cols = 3,
@@ -603,10 +603,10 @@ private val curatedKakuroPuzzles = listOf(
         runs = listOf(
             KakuroRun(listOf(4, 5), 11),  // 4 + 7
             KakuroRun(listOf(7, 8), 14),  // 6 + 8
-            KakuroRun(listOf(4, 7), 10),  // 4 + 6
-            KakuroRun(listOf(5, 8), 15),  // 7 + 8
+            KakuroRun(listOf(4, 7), 9),   // 4 + 5
+            KakuroRun(listOf(5, 8), 16),  // 7 + 9
         ),
-        solution = mapOf(4 to 4, 5 to 7, 7 to 6, 8 to 8),
+        solution = mapOf(4 to 4, 5 to 7, 7 to 5, 8 to 9),
     ),
     KakuroPuzzle(
         rows = 3,
@@ -615,10 +615,10 @@ private val curatedKakuroPuzzles = listOf(
         runs = listOf(
             KakuroRun(listOf(4, 5), 11),  // 2 + 9
             KakuroRun(listOf(7, 8), 12),  // 5 + 7
-            KakuroRun(listOf(4, 7), 7),   // 2 + 5
-            KakuroRun(listOf(5, 8), 16),  // 9 + 7
+            KakuroRun(listOf(4, 7), 6),   // 2 + 4
+            KakuroRun(listOf(5, 8), 17),  // 9 + 8
         ),
-        solution = mapOf(4 to 2, 5 to 9, 7 to 5, 8 to 7),
+        solution = mapOf(4 to 2, 5 to 9, 7 to 4, 8 to 8),
     ),
 )
 

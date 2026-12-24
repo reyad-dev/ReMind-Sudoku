@@ -409,15 +409,14 @@ class SudokuGameViewModel @Inject constructor(
 
     fun redo() = dispatch(SudokuAction.Redo)
 
-    fun requestOrAdvanceHint() {
-        val state = _uiState.value.session ?: return
-        val activeHint = state.activeHint
-        if (activeHint == null) {
-            dispatch(SudokuAction.RequestHint)
-        } else {
-            dispatch(SudokuAction.AdvanceHint(activeHint.sequenceId, activeHint.stateHash))
-        }
+    fun requestHint() = dispatch(SudokuAction.RequestHint)
+
+    fun advanceHint() {
+        val hint = _uiState.value.session?.activeHint ?: return
+        dispatch(SudokuAction.AdvanceHint(hint.sequenceId, hint.stateHash))
     }
+
+    fun dismissHint() = dispatch(SudokuAction.DismissHint)
 
     fun applyActiveHint() {
         val hint = _uiState.value.session?.activeHint ?: return

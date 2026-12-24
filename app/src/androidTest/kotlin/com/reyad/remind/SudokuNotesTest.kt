@@ -23,6 +23,9 @@ class SudokuNotesTest {
         compose.onNodeWithContentDescription(text(R.string.difficulty_fast)).performClick()
         val start = text(R.string.home_start_level, text(R.string.difficulty_fast))
         compose.onNodeWithText(start).performScrollTo().performClick()
+        if (compose.onAllNodes(hasText(text(R.string.home_replace_confirm))).fetchSemanticsNodes().isNotEmpty()) {
+            action(R.string.home_replace_confirm).performClick()
+        }
 
         val cells = (1..9).flatMap { row -> (1..9).map { column -> row to column } }
         fun emptyDescription(cell: Pair<Int, Int>) = text(R.string.game_cell_cd_empty, cell.first, cell.second)
@@ -66,6 +69,10 @@ class SudokuNotesTest {
         action(R.string.game_redo).performClick()
         action(R.string.game_notes).performClick()
         digit(3).performClick()
+        assertNotes("2 3")
+        compose.onNodeWithContentDescription(text(R.string.game_erase)).performScrollTo().performClick()
+        compose.onNodeWithContentDescription(emptyDescription(cell)).assertExists()
+        action(R.string.game_undo).performScrollTo().performClick()
         assertNotes("2 3")
     }
 

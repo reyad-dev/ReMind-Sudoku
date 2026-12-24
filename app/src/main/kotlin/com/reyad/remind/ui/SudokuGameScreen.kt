@@ -20,12 +20,11 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -42,16 +41,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.selected as semanticsSelected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -68,15 +64,8 @@ import com.reyad.remind.core.designsystem.LocalBoardColors
 import com.reyad.remind.core.designsystem.LocalBrandColors
 import com.reyad.remind.core.designsystem.Spacing
 import com.reyad.remind.core.gameapi.Outcome
-import com.reyad.remind.core.model.DigitStyle
-import com.reyad.remind.engine.sudoku.BoardUnit
-import com.reyad.remind.engine.sudoku.HintContent
-import com.reyad.remind.engine.sudoku.HintStage
-import com.reyad.remind.engine.sudoku.HintState
-import com.reyad.remind.engine.sudoku.Step
 import com.reyad.remind.engine.sudoku.SudokuSessionState
 import com.reyad.remind.engine.sudoku.Technique
-import com.reyad.remind.engine.sudoku.UnitKind
 
 @Composable
 fun SudokuGameScreen(
@@ -88,6 +77,8 @@ fun SudokuGameScreen(
     onUndo: () -> Unit,
     onRedo: () -> Unit,
     onHint: () -> Unit,
+    onNextHint: () -> Unit,
+    onDismissHint: () -> Unit,
     onApplyHint: () -> Unit,
     onRevealCell: () -> Unit,
     onPause: () -> Unit,
@@ -217,17 +208,17 @@ fun SudokuGameScreen(
         }
 
         val controlsContent: @Composable () -> Unit = {
-            session.activeHint?.let { hint ->
-                HintBanner(
-                    hint = hint,
-                    canReveal = session.selectedCell != null && !session.isGiven(session.selectedCell!!),
-                    onNext = onHint,
-                    onApply = onApplyHint,
-                    onReveal = onRevealCell,
-                )
-            }
-
             if (session.outcome == Outcome.ACTIVE) {
+                session.activeHint?.let { hint ->
+                    SudokuHintGuide(
+                        hint = hint,
+                        canReveal = session.selectedCell?.let { session.board[it] == 0 } == true,
+                        onNext = onNextHint,
+                        onApply = onApplyHint,
+                        onReveal = onRevealCell,
+                        onDismiss = onDismissHint,
+                    )
+                }
                 val notesState = stringResource(
                     if (uiState.noteMode) R.string.game_notes_on else R.string.game_notes_off,
                 )
@@ -261,14 +252,16 @@ fun SudokuGameScreen(
                     ToolButton(
                         icon = R.drawable.ic_hint,
                         label = stringResource(R.string.game_hint),
-                        enabled = session.rules.hintsAllowed,
+                        enabled = session.rules.hintsAllowed && session.activeHint == null,
                         active = session.activeHint != null,
                         onClick = onHint,
                     )
                 }
 
                 // Nine digits plus erase, always LTR; two rows of five on compact widths keep targets >= 48dp.
-                val canErase = session.selectedCell != null && !session.isGiven(session.selectedCell!!)
+                val canErase = session.selectedCell?.let {
+                    !session.isGiven(it) && (session.board[it] != 0 || !session.notesOf(it).isEmpty)
+                } == true
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                     Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         (1..10).chunked(if (useSplitPad) 5 else 10).forEach { keys ->
@@ -482,17 +475,12 @@ private fun SudokuBoard(
     val boardColors = LocalBoardColors.current
     val primaryColor = MaterialTheme.colorScheme.primary
     val errorColor = MaterialTheme.colorScheme.error
+    val hintFocusColor = MaterialTheme.colorScheme.secondary
+    val hintResultColor = MaterialTheme.colorScheme.tertiary
+    val hintFill = MaterialTheme.colorScheme.secondaryContainer
     val selected = session.selectedCell
     val selectedVal = selected?.let { session.board[it] } ?: 0
-    val hintCells: Set<Int> = when (val content = session.activeHint?.content) {
-        is HintContent.WrongEntry -> setOf(content.cell)
-        is HintContent.LogicalStep -> (
-            content.step.premises.map { it.cell } +
-                content.step.placements.map { it.cell } +
-                content.step.eliminations.map { it.cell }
-            ).toSet()
-        else -> emptySet()
-    }
+    val hint = session.hintMarks()
 
     BoxWithConstraints(
         modifier = modifier
@@ -510,8 +498,9 @@ private fun SudokuBoard(
         }
         val noteText = with(LocalDensity.current) {
             MaterialTheme.typography.labelSmall.copy(
-                fontSize = (maxWidth / 9 * 0.25f).toSp(),
-                lineHeight = (maxWidth / 9 * 0.29f).toSp(),
+                fontSize = (maxWidth / 9 * 0.23f).toSp(),
+                lineHeight = (maxWidth / 9 * 0.28f).toSp(),
+                fontFeatureSettings = "tnum",
             )
         }
         // Rules are drawn over the cells so neighbouring fills cannot thin them.
@@ -528,6 +517,24 @@ private fun SudokuBoard(
                     drawLine(color, Offset(0f, i * step), Offset(size.width, i * step), width)
                 }
             }
+            val inset = 1.5.dp.toPx()
+            for (cell in hint.focus) {
+                val row = cell / 9
+                val column = cell % 9
+                val left = (column * step).coerceAtLeast(inset)
+                val top = (row * step).coerceAtLeast(inset)
+                val right = ((column + 1) * step).coerceAtMost(size.width - inset)
+                val bottom = ((row + 1) * step).coerceAtMost(size.height - inset)
+                val width = inset * 2
+                if (row == 0 || cell - 9 !in hint.focus)
+                    drawLine(hintFocusColor, Offset(left, top), Offset(right, top), width)
+                if (row == 8 || cell + 9 !in hint.focus)
+                    drawLine(hintFocusColor, Offset(left, bottom), Offset(right, bottom), width)
+                if (column == 0 || cell - 1 !in hint.focus)
+                    drawLine(hintFocusColor, Offset(left, top), Offset(left, bottom), width)
+                if (column == 8 || cell + 1 !in hint.focus)
+                    drawLine(hintFocusColor, Offset(right, top), Offset(right, bottom), width)
+            }
         }
         Column(modifier = Modifier.fillMaxSize().then(rules)) {
             for (row in 0 until 9) {
@@ -540,11 +547,20 @@ private fun SudokuBoard(
                         val isSelected = selected == cell
                         val isPeer = selected != null && !isSelected && session.spec.peers(selected).contains(cell)
                         val isSameDigit = selectedVal != 0 && value == selectedVal && !isSelected
-                        val isHinted = cell in hintCells
+                        val isFocus = cell in hint.focus
+                        val isEvidence = cell in hint.evidence
+                        val isResult = cell in hint.result
+                        val hintLabel = when {
+                            isResult -> stringResource(R.string.game_hint_cell_result)
+                            isEvidence -> stringResource(R.string.game_hint_cell_evidence)
+                            isFocus -> stringResource(R.string.game_hint_cell_focus)
+                            else -> null
+                        }
 
                         val bgColor = when {
                             isError -> boardColors.errorFill
                             isSelected -> boardColors.selected
+                            isFocus || isEvidence || isResult -> hintFill
                             isSameDigit -> boardColors.same
                             isPeer -> boardColors.peer
                             else -> boardColors.cell
@@ -571,13 +587,13 @@ private fun SudokuBoard(
                                 .background(bgColor)
                                 .then(
                                     if (isSelected) Modifier.border(2.dp, primaryColor)
-                                    else if (isHinted) Modifier.border(2.dp, MaterialTheme.colorScheme.secondary)
                                     else Modifier,
                                 )
                                 .clickable(role = Role.Button) { onSelectCell(cell) }
                                 .semantics {
                                     contentDescription = cd
                                     semanticsSelected = isSelected
+                                    if (hintLabel != null) stateDescription = hintLabel
                                 },
                             contentAlignment = Alignment.Center,
                         ) {
@@ -605,13 +621,13 @@ private fun SudokuBoard(
                                 }
                             } else {
                                 if (!mask.isEmpty) {
-                                    Column(modifier = Modifier.fillMaxSize().padding(1.dp)) {
+                                    Column(modifier = Modifier.fillMaxSize().padding(2.dp)) {
                                         for (nr in 0 until 3) {
                                             Row(modifier = Modifier.weight(1f).fillMaxWidth()) {
                                                 for (nc in 0 until 3) {
                                                     val d = nr * 3 + nc + 1
                                                     Box(
-                                                        modifier = Modifier.weight(1f),
+                                                        modifier = Modifier.weight(1f).fillMaxHeight(),
                                                         contentAlignment = Alignment.Center,
                                                     ) {
                                                         if (d in mask) {
@@ -619,6 +635,7 @@ private fun SudokuBoard(
                                                                 text = digitStyle.format(d),
                                                                 style = noteText,
                                                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                                maxLines = 1,
                                                             )
                                                         }
                                                     }
@@ -628,85 +645,18 @@ private fun SudokuBoard(
                                     }
                                 }
                             }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
 
-@Composable
-private fun HintBanner(
-    hint: HintState,
-    canReveal: Boolean,
-    onNext: () -> Unit,
-    onApply: () -> Unit,
-    onReveal: () -> Unit,
-) {
-    val digitStyle = LocalDigitStyle.current
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .semantics { liveRegion = LiveRegionMode.Polite },
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
-    ) {
-        Column(
-            modifier = Modifier.padding(Spacing.lg),
-            verticalArrangement = Arrangement.spacedBy(Spacing.xs),
-        ) {
-            when (val content = hint.content) {
-                is HintContent.WrongEntry -> {
-                    Text(
-                        digitStyle.format(
-                            stringResource(
-                                R.string.game_hint_wrong_entry,
-                                (content.cell / 9) + 1,
-                                (content.cell % 9) + 1,
-                                content.enteredValue,
-                            ),
-                        ),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSecondaryContainer,
-                    )
-                    TextButton(onClick = onApply) {
-                        Text(stringResource(R.string.game_erase))
-                    }
-                }
-                is HintContent.LogicalStep -> {
-                    val isAr = LocalConfiguration.current.locales[0].language == "ar"
-                    val techName = stringResource(content.step.technique.labelRes())
-                    val step = content.step
-                    val text = when (hint.stage) {
-                        HintStage.FOCUS_UNIT -> buildFocusHint(step, isAr, digitStyle)
-                        HintStage.IDENTIFY_RULE -> buildRuleHint(step, techName, isAr, digitStyle)
-                        HintStage.EXPLAIN, HintStage.APPLY -> buildDetailedHintExplanation(step, techName, isAr, digitStyle)
-                    }
-                    Text(
-                        text,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSecondaryContainer,
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                        if (hint.stage != HintStage.EXPLAIN) {
-                            OutlinedButton(shape = MaterialTheme.shapes.medium, onClick = onNext) {
-                                Text(stringResource(R.string.game_hint_next))
+                            // Inset marks remain legible over the grid and on a selected cell.
+                            when {
+                                isResult -> Box(
+                                    Modifier.matchParentSize().padding(3.dp).border(2.dp, hintResultColor),
+                                )
+                                isEvidence -> Box(
+                                    Modifier.matchParentSize().padding(4.dp)
+                                        .border(1.dp, hintFocusColor, RoundedCornerShape(4.dp)),
+                                )
+                                else -> Unit
                             }
-                        }
-                        Button(shape = MaterialTheme.shapes.medium, onClick = onApply) {
-                            Text(stringResource(R.string.game_hint_apply))
-                        }
-                    }
-                }
-                is HintContent.Unavailable -> {
-                    Text(
-                        stringResource(R.string.game_hint_unavailable),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSecondaryContainer,
-                    )
-                    if (canReveal) {
-                        OutlinedButton(shape = MaterialTheme.shapes.medium, onClick = onReveal) {
-                            Text(stringResource(R.string.game_hint_reveal))
                         }
                     }
                 }
@@ -843,105 +793,4 @@ private fun StatRow(label: String, value: String) {
         Text(label, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(value, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
     }
-}
-
-private fun formatUnit(unit: BoardUnit, isAr: Boolean, digitStyle: DigitStyle): String {
-    val idx = digitStyle.format(unit.index + 1)
-    return when (unit.kind) {
-        UnitKind.ROW -> if (isAr) "الصف $idx" else "Row $idx"
-        UnitKind.COLUMN -> if (isAr) "العمود $idx" else "Column $idx"
-        UnitKind.REGION -> if (isAr) "المربع $idx" else "Box $idx"
-    }
-}
-
-private fun formatCellCoord(cell: Int, isAr: Boolean, digitStyle: DigitStyle): String {
-    val r = digitStyle.format((cell / 9) + 1)
-    val c = digitStyle.format((cell % 9) + 1)
-    val b = digitStyle.format(((cell / 9) / 3) * 3 + ((cell % 9) / 3) + 1)
-    return if (isAr) "الصف $r، العمود $c (المربع $b)" else "Row $r, Column $c (Box $b)"
-}
-
-private fun buildFocusHint(step: Step, isAr: Boolean, digitStyle: DigitStyle): String {
-    val targetUnit = step.units.firstOrNull()
-    val placement = step.placements.firstOrNull()
-    return when {
-        targetUnit != null -> {
-            val u = formatUnit(targetUnit, isAr, digitStyle)
-            if (isAr) "ركّز في $u: الخطوة المنطقية التالية هنا."
-            else "Focus on $u — the next logical deduction is here."
-        }
-        placement != null -> {
-            val coord = formatCellCoord(placement.cell, isAr, digitStyle)
-            if (isAr) "ركّز في الخلية: $coord."
-            else "Focus on the cell at $coord."
-        }
-        else -> if (isAr) "ركّز في الخلايا المحددة." else "Focus on the highlighted cells."
-    }
-}
-
-private fun buildRuleHint(step: Step, techName: String, isAr: Boolean, digitStyle: DigitStyle): String {
-    val targetUnit = step.units.firstOrNull()
-    return if (targetUnit != null) {
-        val u = formatUnit(targetUnit, isAr, digitStyle)
-        if (isAr) "استخدم قاعدة «$techName» في $u."
-        else "Apply the \"$techName\" rule in $u."
-    } else {
-        if (isAr) "استخدم قاعدة «$techName»."
-        else "Apply the \"$techName\" rule."
-    }
-}
-
-internal fun buildDetailedHintExplanation(
-    step: Step,
-    techName: String,
-    isAr: Boolean,
-    digitStyle: DigitStyle,
-): String {
-    val placement = step.placements.firstOrNull()
-    if (placement != null) {
-        val d = digitStyle.format(placement.value)
-        val coord = formatCellCoord(placement.cell, isAr, digitStyle)
-        val unitLabel = step.units.firstOrNull()?.let { formatUnit(it, isAr, digitStyle) }
-        return when (step.technique) {
-            Technique.NAKED_SINGLE -> if (isAr) {
-                "ضع الرقم $d في $coord.\nالسبب ($techName): كل الأرقام الأخرى موجودة بالفعل في نفس الصف أو العمود أو المربع، فـ $d هو الاحتمال الوحيد المسموح لهذه الخلية."
-            } else {
-                "Place $d in $coord.\nWhy ($techName): Every other digit (1–9) already appears in the same row, column, or 3×3 box, so $d is the only legal candidate left for this cell."
-            }
-            Technique.HIDDEN_SINGLE -> {
-                val u = unitLabel ?: if (isAr) "الوحدة" else "this unit"
-                if (isAr) {
-                    "ضع الرقم $d في $coord.\nالسبب ($techName): داخل $u، هذه هي الخلية الفارغة الوحيدة التي تقبل الرقم $d بدون تعارض مع باقي الأرقام."
-                } else {
-                    "Place $d in $coord.\nWhy ($techName): Inside $u, this is the only empty cell where $d can legally fit without conflicting with existing digits."
-                }
-            }
-            else -> if (isAr) {
-                "ضع الرقم $d في $coord باستخدام قاعدة «$techName»."
-            } else {
-                "Place $d in $coord using \"$techName\"."
-            }
-        }
-    }
-
-    if (step.eliminations.isNotEmpty()) {
-        val elims = step.eliminations.take(4).joinToString(if (isAr) "، " else ", ") { elim ->
-            val d = digitStyle.format(elim.value)
-            val r = digitStyle.format((elim.cell / 9) + 1)
-            val c = digitStyle.format((elim.cell % 9) + 1)
-            if (isAr) "$d من ($r،$c)" else "$d from (R$r,C$c)"
-        }
-        val extra = if (step.eliminations.size > 4) "…" else ""
-        val unitSuffix = step.units.firstOrNull()?.let {
-            val u = formatUnit(it, isAr, digitStyle)
-            if (isAr) " داخل $u" else " in $u"
-        } ?: ""
-        return if (isAr) {
-            "قاعدة «$techName»$unitSuffix:\nاحذف الاحتمالات التالية لأنها مستحيلة منطقياً بناءً على الخلايا المحددة: $elims$extra."
-        } else {
-            "\"$techName\"$unitSuffix:\nEliminate these impossible candidates based on the highlighted cells: $elims$extra."
-        }
-    }
-
-    return if (isAr) "استخدم قاعدة «$techName» للخطوة التالية." else "Use \"$techName\" for the next step."
 }

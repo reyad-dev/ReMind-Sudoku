@@ -83,6 +83,17 @@ class NotesMistakesHintsTest {
     }
 
     @Test
+    fun `erase clears notes from an empty cell and undo brings them back`() {
+        val state = SudokuReducer.initial(puzzle4, rules())
+        val withNote = (SudokuReducer.reduce(state, SudokuAction.ToggleNote(0, 3)) as ActionResult.Accepted).state
+        val erased = (SudokuReducer.reduce(withNote, SudokuAction.Erase(0)) as ActionResult.Accepted).state
+        assertEquals(CandidateMask.EMPTY, erased.notesOf(0))
+        assertEquals(withNote.board, erased.board)
+        val undone = (SudokuReducer.reduce(erased, SudokuAction.Undo) as ActionResult.Accepted).state
+        assertEquals(withNote.notes, undone.notes)
+    }
+
+    @Test
     fun `property test undo all and redo all restores exact board and notes`() {
         val rng = SeededRandom(99L)
         var state = SudokuReducer.initial(puzzle4, rules(autoClean = true, mistakeLimit = null))
@@ -194,6 +205,7 @@ class NotesMistakesHintsTest {
         // Add misleading player note to verify hint ignores user notes.
         state = (SudokuReducer.reduce(state, SudokuAction.ToggleNote(0, 4)) as ActionResult.Accepted).state
 
+        val beforeHint = state
         state = (SudokuReducer.reduce(state, SudokuAction.RequestHint) as ActionResult.Accepted).state
         val h1 = state.activeHint
         assertNotNull(h1)
@@ -201,18 +213,27 @@ class NotesMistakesHintsTest {
         assertEquals(1, state.hintRequests)
         assertTrue(state.assisted)
         assertTrue(h1.content is HintContent.LogicalStep)
+        val apply = SudokuAction.ApplyHint(h1.sequenceId, h1.stateHash)
+        assertTrue(SudokuReducer.reduce(state, apply) is ActionResult.Rejected)
 
         // Advance stages 1 -> 2 -> 3 without incrementing hintRequests again.
         state = (SudokuReducer.reduce(state, SudokuAction.AdvanceHint(h1.sequenceId, h1.stateHash)) as ActionResult.Accepted).state
         assertEquals(HintStage.IDENTIFY_RULE, state.activeHint!!.stage)
         assertEquals(1, state.hintRequests)
+        assertTrue(SudokuReducer.reduce(state, apply) is ActionResult.Rejected)
 
         state = (SudokuReducer.reduce(state, SudokuAction.AdvanceHint(h1.sequenceId, h1.stateHash)) as ActionResult.Accepted).state
         assertEquals(HintStage.EXPLAIN, state.activeHint!!.stage)
         assertEquals(1, state.hintRequests)
+        assertEquals(beforeHint.board, state.board)
+        assertEquals(beforeHint.notes, state.notes)
+        val dismissed = (SudokuReducer.reduce(state, SudokuAction.DismissHint) as ActionResult.Accepted).state
+        assertNull(dismissed.activeHint)
+        assertEquals(state.board, dismissed.board)
+        assertEquals(state.notes, dismissed.notes)
 
         // Apply hint executes the valid step and clears activeHint.
-        val applied = (SudokuReducer.reduce(state, SudokuAction.ApplyHint(h1.sequenceId, h1.stateHash)) as ActionResult.Accepted).state
+        val applied = (SudokuReducer.reduce(state, apply) as ActionResult.Accepted).state
         assertNull(applied.activeHint)
         assertEquals(1, applied.hintRequests)
         assertTrue(applied.assisted)
