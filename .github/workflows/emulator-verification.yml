@@ -1,0 +1,57 @@
+name: ReMind emulator verification
+
+on:
+  push:
+    branches: [verify/guided-sudoku-hints]
+
+permissions:
+  contents: read
+
+jobs:
+  device:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+        with:
+          distribution: microsoft
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb
+      - name: Prepare an Android 15 phone emulator
+        run: |
+          sudo chmod a+rw /dev/kvm
+          sdkmanager "emulator" "system-images;android-35;google_apis;x86_64"
+          echo no | avdmanager create avd --force --name ReMindPhone --package "system-images;android-35;google_apis;x86_64" --device "pixel_6"
+          nohup "$ANDROID_HOME/emulator/emulator" -avd ReMindPhone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > "$RUNNER_TEMP/remind-emulator.log" 2>&1 &
+      - name: Run app and database tests on Android
+        run: |
+          timeout 180 adb wait-for-device
+          booted=false
+          for attempt in $(seq 1 90); do
+            if [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = "1" ]; then
+              booted=true
+              break
+            fi
+            sleep 2
+          done
+          test "$booted" = true
+          adb shell input keyevent 82
+          adb shell settings put global window_animation_scale 0
+          adb shell settings put global transition_animation_scale 0
+          adb shell settings put global animator_duration_scale 0
+          ./gradlew :app:connectedDebugAndroidTest :core:data:connectedDebugAndroidTest
+      - name: Check the app crash buffer
+        if: always()
+        run: |
+          adb logcat -b crash -d | tee "$RUNNER_TEMP/remind-crashes.log"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: remind-emulator-results
+          path: |
+            app/build/outputs/androidTest-results/
+            core/data/build/outputs/androidTest-results/
+            ${{ runner.temp }}/remind-emulator.log
+            ${{ runner.temp }}/remind-crashes.log
+          retention-days: 7
