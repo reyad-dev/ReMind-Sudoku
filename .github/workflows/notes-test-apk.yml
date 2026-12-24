@@ -1,0 +1,54 @@
+name: ReMind notes test APK
+
+on:
+  push:
+    branches: [build/remind-notes-test-apk]
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+        with:
+          distribution: microsoft
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb
+      - name: Configure a separately installable test copy
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          def replace_once(filename, old, new):
+              path = Path(filename)
+              contents = path.read_text(encoding="utf-8")
+              assert contents.count(old) == 1, f"Expected one match in {filename}"
+              path.write_text(contents.replace(old, new), encoding="utf-8")
+
+          replace_once("app/build.gradle.kts", 'applicationId = "com.reyad.remind"', 'applicationId = "com.reyad.remind.notestest"')
+          replace_once("app/build.gradle.kts", 'versionName = "0.1.0"', 'versionName = "0.1.0-notes-test"')
+          replace_once("app/src/main/res/values/strings.xml", 'name="app_name">ReMind<', 'name="app_name">ReMind Test<')
+          replace_once("app/src/main/res/values-ar/strings.xml", 'name="app_name">ريمايند<', 'name="app_name">ريمايند تجريبي<')
+          PY
+      - name: Build test APK and compile the Android regression test
+        run: ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest
+      - name: Verify and stage the APK
+        run: |
+          tools_dir="$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1 | xargs dirname)"
+          apk=app/build/outputs/apk/debug/app-debug.apk
+          "$tools_dir/apksigner" verify --verbose --print-certs "$apk"
+          "$tools_dir/aapt" dump badging "$apk" > apk-badging.txt
+          sed -n '/^package:/p; /^application-label:/p; /^sdkVersion:/p' apk-badging.txt
+          grep -q "^package: name='com.reyad.remind.notestest'" apk-badging.txt
+          cp "$apk" ReMind-Notes-Fix-Test.apk
+          sha256sum ReMind-Notes-Fix-Test.apk
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ReMind-Notes-Fix-Test
+          path: ReMind-Notes-Fix-Test.apk
+          if-no-files-found: error
+          retention-days: 7
