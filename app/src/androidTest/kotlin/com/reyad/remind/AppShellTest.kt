@@ -9,6 +9,7 @@ import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -24,6 +25,8 @@ class AppShellTest {
     private fun text(id: Int) = compose.activity.getString(id)
     private fun tab(id: Int) = compose.onNode(hasRole(Role.Tab) and hasText(text(id)))
     private fun option(id: Int) = compose.onNode(hasRole(Role.RadioButton) and hasText(text(id)))
+
+    private fun selectOption(id: Int) = option(id).performScrollTo().performClick()
 
     /** The selection follows the persisted value, and Compose idling does not track that disk write. */
     private fun awaitSelected(id: Int) {
@@ -49,12 +52,12 @@ class AppShellTest {
     fun themeChoiceSurvivesActivityRecreation() {
         tab(R.string.nav_settings).performClick()
         try {
-            option(R.string.theme_dark).performClick()
+            selectOption(R.string.theme_dark)
             awaitSelected(R.string.theme_dark)
             compose.activityRule.scenario.recreate()
             awaitSelected(R.string.theme_dark)
         } finally {
-            option(R.string.theme_light).performClick()
+            selectOption(R.string.theme_light)
             awaitSelected(R.string.theme_light)
         }
     }
@@ -63,12 +66,12 @@ class AppShellTest {
     fun digitStyleChoiceSurvivesActivityRecreation() {
         tab(R.string.nav_settings).performClick()
         try {
-            option(R.string.digits_eastern_arabic).performClick()
+            selectOption(R.string.digits_eastern_arabic)
             awaitSelected(R.string.digits_eastern_arabic)
             compose.activityRule.scenario.recreate()
             awaitSelected(R.string.digits_eastern_arabic)
         } finally {
-            option(R.string.digits_western).performClick()
+            selectOption(R.string.digits_western)
             awaitSelected(R.string.digits_western)
         }
     }
@@ -78,14 +81,14 @@ class AppShellTest {
         assertEquals("ar", language())
         tab(R.string.nav_settings).performClick()
         try {
-            option(R.string.language_english).performClick()
+            selectOption(R.string.language_english)
             compose.waitUntil(timeoutMillis = 5_000) { language() == "en" }
             awaitSelected(R.string.language_english)
             compose.onNodeWithText("Appearance").assertIsDisplayed()
             compose.activityRule.scenario.recreate()
             awaitSelected(R.string.language_english)
         } finally {
-            option(R.string.language_arabic).performClick()
+            selectOption(R.string.language_arabic)
             compose.waitUntil(timeoutMillis = 5_000) { language() == "ar" }
             awaitSelected(R.string.language_arabic)
         }
