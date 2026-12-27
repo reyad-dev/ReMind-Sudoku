@@ -71,6 +71,7 @@ fun ReMindApp(
     onSelectLanguage: (AppLanguage) -> Unit,
     onSelectTheme: (ThemeMode) -> Unit,
     onSelectDigitStyle: (DigitStyle) -> Unit = {},
+    onSetSoundEffects: (Boolean) -> Unit = {},
 ) {
     val navController = rememberNavController()
     val entry by navController.currentBackStackEntryAsState()
@@ -159,6 +160,7 @@ fun ReMindApp(
                 )
             }
             composable<GameRoute> {
+                val sounds = rememberSudokuSoundPlayer(appearance.soundEffectsEnabled)
                 SudokuGameScreen(
                     uiState = gameUiState,
                     onSelectCell = gameViewModel::selectCell,
@@ -182,6 +184,8 @@ fun ReMindApp(
                     onBackHome = gameViewModel::backToHome,
                     onGameVisible = gameViewModel::onGameVisible,
                     onGameBackgrounded = gameViewModel::onGameBackgrounded,
+                    onCompletionFinished = gameViewModel::finishCompletion,
+                    onPlayCompletionSound = { sounds?.play(it) },
                 )
             }
             composable<MindGamesRoute> {
@@ -197,6 +201,7 @@ fun ReMindApp(
                     onSelectLanguage = onSelectLanguage,
                     onSelectTheme = onSelectTheme,
                     onSelectDigitStyle = onSelectDigitStyle,
+                    onSetSoundEffects = onSetSoundEffects,
                 )
             }
         }

@@ -25,3 +25,9 @@ Show the focus area, the rule and the result in three separate views. The third 
 
 ## ADR-009 · Bundled puzzles for Medium, Hard and Expert (2026-12-24)
 Only about 1 in 180 generated boards is rated Hard, so a search of 200 boards often took many seconds and failed about one time in three. These three tiers now draw from 200 bundled puzzles (`BundledPuzzleBank`, version 1001), rearranged by digit, row, column and transpose, then solved and rated again on the device. Fast and Easy are still generated. Tests prove uniqueness and tier for every entry and for 300 rearranged draws. No tier is ever substituted for another.
+
+## ADR-010 · Classic Sudoku completion feedback (2026-12-26)
+Accepted board changes can trigger a brief visual cue for a correctly completed digit, row or box. The last move plays its cue before the result opens. All five available difficulties have distinct victory artwork and motion. These are transient presentation effects. The timer and result are committed by the existing game flow as soon as the final move is accepted. Motion follows the system animation scale.
+
+## ADR-011 · Optional Classic Sudoku sound effects (2026-12-27)
+The completion cue and victory result each have a short, bundled sound effect. A move that completes several milestones plays one effect. The final move plays the victory effect as the result opens. The Sound effects preference starts off and persists locally. There is no music track.

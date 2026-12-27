@@ -7,6 +7,7 @@
 | nav_play | Play | العب |
 | nav_progress | Progress | تقدّمك |
 | nav_settings | Settings | الإعدادات |
+| settings_sound_effects | Sudoku sound effects | مؤثرات صوتية للسودوكو |
 | nav_training | Training | التدريب |
 | mode_zen | Relaxed play | لعب هادئ |
 | diff_fast | Fast | سريع |

@@ -47,6 +47,7 @@ class MainActivity : ComponentActivity() {
                         onSelectLanguage = { if (it != language.current && language.save(it)) recreate() },
                         onSelectTheme = appearance::selectTheme,
                         onSelectDigitStyle = appearance::selectDigitStyle,
+                        onSetSoundEffects = appearance::setSoundEffectsEnabled,
                     )
                 }
             }

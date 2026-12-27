@@ -1,6 +1,9 @@
 package com.reyad.remind.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -35,13 +38,21 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
@@ -64,7 +75,6 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.reyad.remind.R
 import com.reyad.remind.core.designsystem.LocalBoardColors
-import com.reyad.remind.core.designsystem.LocalBrandColors
 import com.reyad.remind.core.designsystem.Spacing
 import com.reyad.remind.core.gameapi.Outcome
 import com.reyad.remind.engine.sudoku.SudokuSessionState
@@ -94,6 +104,8 @@ fun SudokuGameScreen(
     onBackHome: () -> Unit,
     onGameVisible: () -> Unit,
     onGameBackgrounded: () -> Unit,
+    onCompletionFinished: (SudokuCompletion) -> Unit,
+    onPlayCompletionSound: (SudokuSound) -> Unit = {},
 ) {
     val session = uiState.session ?: return
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -114,10 +126,37 @@ fun SudokuGameScreen(
 
     BackHandler { onBackHome() }
 
-    if (session.outcome == Outcome.COMPLETED && !uiState.showReviewBoard) {
+    val completion = uiState.completion
+    val boardProgress = remember(completion) { Animatable(0f) }
+    val victoryProgress = remember(completion) { Animatable(if (completion == null) 1f else 0f) }
+    val boardCueFinished = remember(completion) { mutableStateOf(completion == null) }
+    val won = session.outcome == Outcome.COMPLETED
+    val playSound = rememberUpdatedState(onPlayCompletionSound)
+    LaunchedEffect(completion) {
+        if (completion == null) return@LaunchedEffect
+        if (!won) playSound.value(SudokuSound.COMPLETION)
+        if (coroutineContext[MotionDurationScale]?.scaleFactor != 0f) {
+            boardProgress.animateTo(1f, tween(COMPLETION_DURATION_MS, easing = LinearEasing))
+            boardCueFinished.value = true
+            if (won) {
+                playSound.value(SudokuSound.VICTORY)
+                victoryProgress.animateTo(
+                    1f,
+                    tween(uiState.currentDifficulty.victoryStyle().durationMs, easing = LinearEasing),
+                )
+            }
+        } else if (won) {
+            playSound.value(SudokuSound.VICTORY)
+        }
+        onCompletionFinished(completion)
+    }
+
+    val showingFinalMove = won && !boardCueFinished.value
+    if (won && !showingFinalMove && !uiState.showReviewBoard) {
         CompleteScreen(
             uiState = uiState,
             session = session,
+            victoryProgress = { victoryProgress.value },
             onReview = onToggleReview,
             onNewGame = onBackHome,
             onHome = onBackHome,
@@ -167,7 +206,7 @@ fun SudokuGameScreen(
                     style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"),
                     maxLines = 1,
                 )
-                if (session.outcome == Outcome.COMPLETED) {
+                if (uiState.showReviewBoard) {
                     TextButton(onClick = onToggleReview) {
                         Text(stringResource(R.string.complete_hide_review))
                     }
@@ -204,6 +243,9 @@ fun SudokuGameScreen(
                     SudokuBoard(
                         session = session,
                         onSelectCell = onSelectCell,
+                        cellsEnabled = !showingFinalMove,
+                        completion = completion,
+                        completionProgress = { boardProgress.value },
                         modifier = boardModifier,
                     )
                 }
@@ -211,7 +253,7 @@ fun SudokuGameScreen(
         }
 
         val controlsContent: @Composable () -> Unit = {
-            if (session.outcome == Outcome.ACTIVE) {
+            if (session.outcome == Outcome.ACTIVE || showingFinalMove) {
                 session.activeHint?.let { hint ->
                     SudokuHintGuide(
                         hint = hint,
@@ -233,21 +275,21 @@ fun SudokuGameScreen(
                     ToolButton(
                         icon = R.drawable.ic_undo,
                         label = stringResource(R.string.game_undo),
-                        enabled = session.canUndo,
+                        enabled = !won && session.canUndo,
                         active = false,
                         onClick = onUndo,
                     )
                     ToolButton(
                         icon = R.drawable.ic_redo,
                         label = stringResource(R.string.game_redo),
-                        enabled = session.canRedo,
+                        enabled = !won && session.canRedo,
                         active = false,
                         onClick = onRedo,
                     )
                     ToolButton(
                         icon = R.drawable.ic_notes,
                         label = stringResource(R.string.game_notes),
-                        enabled = true,
+                        enabled = !won,
                         active = uiState.noteMode,
                         stateDescriptionText = notesState,
                         onClick = onToggleNoteMode,
@@ -255,14 +297,14 @@ fun SudokuGameScreen(
                     ToolButton(
                         icon = R.drawable.ic_hint,
                         label = stringResource(R.string.game_hint),
-                        enabled = session.rules.hintsAllowed && session.activeHint == null,
+                        enabled = !won && session.rules.hintsAllowed && session.activeHint == null,
                         active = session.activeHint != null,
                         onClick = onHint,
                     )
                 }
 
                 // Nine digits plus erase, always LTR; two rows of five on compact widths keep targets >= 48dp.
-                val canErase = session.selectedCell?.let {
+                val canErase = !won && session.selectedCell?.let {
                     !session.isGiven(it) && (session.board[it] != 0 || !session.notesOf(it).isEmpty)
                 } == true
                 val placed = session.board.values.groupingBy { it }.eachCount()
@@ -274,8 +316,11 @@ fun SudokuGameScreen(
                                     if (key <= 9) {
                                         DigitKey(
                                             digit = key,
-                                            noteMode = uiState.noteMode,
+                                            noteMode = !won && uiState.noteMode,
                                             remaining = (9 - (placed[key] ?: 0)).coerceAtLeast(0),
+                                            completionProgress = if (completion?.digits?.containsKey(key) == true) {
+                                                { boardProgress.value }
+                                            } else null,
                                             onClick = { onEnterDigit(key) },
                                             modifier = Modifier.weight(1f),
                                         )
@@ -405,6 +450,7 @@ private fun DigitKey(
     digit: Int,
     noteMode: Boolean,
     remaining: Int,
+    completionProgress: (() -> Float)?,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -413,15 +459,33 @@ private fun DigitKey(
     val left = digitStyle.format(stringResource(R.string.game_digit_remaining, remaining))
     // A finished digit has nowhere to go, but its notes can still be edited.
     val enabled = noteMode || remaining > 0
+    val accent = MaterialTheme.colorScheme.primary
+    val pulse = if (completionProgress == null) Modifier else Modifier.drawWithContent {
+        drawContent()
+        val strength = completionPulse(completionProgress())
+        // Match the shape of the pad, leaving the completion mark readable throughout.
+        drawRoundRect(accent, cornerRadius = CornerRadius(12.dp.toPx()), alpha = strength * 0.13f)
+        drawRoundRect(
+            accent, cornerRadius = CornerRadius(12.dp.toPx()),
+            alpha = strength, style = Stroke(2.dp.toPx()),
+        )
+    }
     PadKey(
         enabled = enabled,
         onClick = onClick,
-        modifier = modifier.semantics {
+        modifier = modifier.then(pulse).semantics {
             contentDescription = cd
             stateDescription = left
         },
     ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier.graphicsLayer {
+                val strength = completionProgress?.let { completionPulse(it()) } ?: 0f
+                scaleX = 1f + strength * 0.13f
+                scaleY = scaleX
+            },
+        ) {
             Text(
                 text = digitStyle.format(digit),
                 style = if (noteMode) MaterialTheme.typography.titleMedium else MaterialTheme.typography.headlineSmall,
@@ -493,11 +557,15 @@ internal fun Technique.labelRes(): Int = when (this) {
 private fun SudokuBoard(
     session: SudokuSessionState,
     onSelectCell: (Int) -> Unit,
+    cellsEnabled: Boolean,
+    completion: SudokuCompletion?,
+    completionProgress: () -> Float,
     modifier: Modifier = Modifier,
 ) {
     val digitStyle = LocalDigitStyle.current
     val boardColors = LocalBoardColors.current
     val primaryColor = MaterialTheme.colorScheme.primary
+    val digitAccent = MaterialTheme.colorScheme.tertiary
     val errorColor = MaterialTheme.colorScheme.error
     val hintFocusColor = MaterialTheme.colorScheme.secondary
     val hintResultColor = MaterialTheme.colorScheme.tertiary
@@ -532,6 +600,9 @@ private fun SudokuBoard(
         // Rules are drawn over the cells so neighbouring fills cannot thin them.
         val rules = Modifier.drawWithContent {
             drawContent()
+            if (completion != null && !guiding) {
+                drawSudokuCompletion(completion, completionProgress(), primaryColor, digitAccent)
+            }
             val step = size.width / 9
             for (pass in 0..1) {
                 for (i in 1..8) {
@@ -636,7 +707,7 @@ private fun SudokuBoard(
                                     if (isSelected && !guiding) Modifier.border(2.dp, primaryColor)
                                     else Modifier,
                                 )
-                                .clickable(role = Role.Button) { onSelectCell(cell) }
+                                .clickable(enabled = cellsEnabled, role = Role.Button) { onSelectCell(cell) }
                                 .semantics {
                                     contentDescription = cd
                                     semanticsSelected = isSelected
@@ -791,6 +862,7 @@ private fun ToolButton(
 private fun CompleteScreen(
     uiState: SudokuUiState,
     session: SudokuSessionState,
+    victoryProgress: () -> Float,
     onReview: () -> Unit,
     onNewGame: () -> Unit,
     onHome: () -> Unit,
@@ -804,16 +876,15 @@ private fun CompleteScreen(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         val digitStyle = LocalDigitStyle.current
-        LevelGlyph(
-            level = uiState.currentDifficulty.ordinal + 1,
-            filled = LocalBrandColors.current.highlight,
-            empty = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.padding(top = Spacing.xl).size(88.dp),
+        SudokuVictoryEmblem(
+            difficulty = uiState.currentDifficulty,
+            progress = victoryProgress,
         )
         Text(
             stringResource(R.string.complete_title),
             modifier = Modifier.semantics { heading() },
             style = MaterialTheme.typography.headlineLarge,
+            textAlign = TextAlign.Center,
         )
 
         Surface(

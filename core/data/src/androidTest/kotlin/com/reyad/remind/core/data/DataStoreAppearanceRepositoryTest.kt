@@ -64,4 +64,14 @@ class DataStoreAppearanceRepositoryTest {
             assertEquals(style, withRepository(file) { it.digitStyle.first() })
         }
     }
+
+    @Test
+    fun soundEffectsStartOffAndPersistAcrossReopening() = runBlocking<Unit> {
+        val file = File(folder.root, "sound.preferences_pb")
+        assertEquals(false, withRepository(file) { it.soundEffectsEnabled.first() })
+        for (enabled in listOf(true, false)) {
+            withRepository(file) { it.setSoundEffectsEnabled(enabled) }
+            assertEquals(enabled, withRepository(file) { it.soundEffectsEnabled.first() })
+        }
+    }
 }

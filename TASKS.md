@@ -419,4 +419,12 @@ Relevant docs: 11,13,14.
   - Acceptance: Installed artifact tested, release notes, policy checklist and known issues; owner approval required for upload.
 
 
-Total tracked tasks: **97**.
+## Classic Sudoku polish
+
+- [x] **UX-01** — Add Classic completion cues and difficulty-specific victory effects
+  - Acceptance: Correct digit, row, and box completions show distinct cues; the final cue leads into one of five victory effects; board review and reduced motion work on the emulator.
+
+- [x] **UX-02** — Add optional Classic Sudoku completion and victory sound effects
+  - Acceptance: One short effect per milestone move or victory. The persisted EN/AR switch starts off. Both effects play offline.
+
+Total tracked tasks: **99**.

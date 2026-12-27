@@ -7,6 +7,7 @@
     <string name="settings_title">الإعدادات</string>
     <string name="settings_appearance">المظهر</string>
     <string name="settings_digits">الأرقام</string>
+    <string name="settings_sound_effects">مؤثرات صوتية للسودوكو</string>
     <string name="digits_western">غربية (1 2 3)</string>
     <string name="digits_eastern_arabic">عربية هندية (\u200E١\u200E \u200E٢\u200E \u200E٣\u200E)</string>
     <string name="settings_save_error">تعذّر حفظ اختيارك. حاول مرة أخرى.</string>

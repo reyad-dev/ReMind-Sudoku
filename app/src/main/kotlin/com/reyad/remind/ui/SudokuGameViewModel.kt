@@ -80,6 +80,7 @@ data class SudokuUiState(
     val finalizedRanked: Boolean = false,
     val navigateToGame: Boolean = false,
     val navigateBackHome: Boolean = false,
+    val completion: SudokuCompletion? = null,
 )
 
 @HiltViewModel
@@ -251,6 +252,7 @@ class SudokuGameViewModel @Inject constructor(
                             currentSessionId = sessionId,
                             currentDifficulty = classified.classification.difficulty,
                             session = initialState,
+                            completion = null,
                             elapsedMs = 0L,
                             navigateToGame = true,
                             activeSessionSummary = ActiveSessionSummary(
@@ -324,6 +326,7 @@ class SudokuGameViewModel @Inject constructor(
                     currentSessionId = entity.id,
                     currentDifficulty = diff,
                     session = normalized,
+                    completion = null,
                     elapsedMs = entity.activeMs,
                     noteMode = false,
                     showReviewBoard = false,
@@ -353,7 +356,7 @@ class SudokuGameViewModel @Inject constructor(
     fun onGameBackgrounded() {
         stopCheckpointLoop()
         val activeMs = timer.onPause()
-        _uiState.update { it.copy(elapsedMs = activeMs) }
+        _uiState.update { it.copy(elapsedMs = activeMs, completion = null) }
         val state = _uiState.value.session ?: return
         val sessionId = _uiState.value.currentSessionId ?: return
         if (state.outcome == Outcome.ACTIVE) {
@@ -523,6 +526,7 @@ class SudokuGameViewModel @Inject constructor(
                 it.copy(
                     currentSessionId = newSessionId,
                     session = initial,
+                    completion = null,
                     elapsedMs = 0L,
                     activeSessionSummary = ActiveSessionSummary(
                         sessionId = newSessionId,
@@ -543,6 +547,10 @@ class SudokuGameViewModel @Inject constructor(
         _uiState.update { it.copy(showReviewBoard = !it.showReviewBoard) }
     }
 
+    fun finishCompletion(completion: SudokuCompletion) {
+        _uiState.update { if (it.completion === completion) it.copy(completion = null) else it }
+    }
+
     fun backToHome() {
         onGameBackgrounded()
         refreshActiveSessionSummary()
@@ -555,6 +563,7 @@ class SudokuGameViewModel @Inject constructor(
         val result = SudokuReducer.reduce(prev, action, hintProvider)
         if (result !is ActionResult.Accepted) return
         val next = result.state
+        val completion = sudokuCompletion(prev, next)
         val activeMs = if (next.outcome == Outcome.COMPLETED || next.outcome == Outcome.FAILED) {
             stopCheckpointLoop()
             timer.onPause()
@@ -565,6 +574,11 @@ class SudokuGameViewModel @Inject constructor(
         _uiState.update {
             it.copy(
                 session = next,
+                completion = if (prev.board == next.board && next.outcome == Outcome.ACTIVE) {
+                    it.completion
+                } else {
+                    completion
+                },
                 elapsedMs = activeMs,
                 activeSessionSummary = if (next.outcome == Outcome.COMPLETED || next.outcome == Outcome.ABANDONED) {
                     null

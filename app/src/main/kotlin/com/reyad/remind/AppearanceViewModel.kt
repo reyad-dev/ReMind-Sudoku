@@ -19,6 +19,7 @@ data class AppearanceUiState(
     val themeMode: ThemeMode,
     val digitStyle: DigitStyle = DigitStyle.DEFAULT,
     val saveFailed: Boolean = false,
+    val soundEffectsEnabled: Boolean = false,
 )
 
 @HiltViewModel
@@ -29,24 +30,19 @@ class AppearanceViewModel @Inject constructor(
 
     /** Null until the stored choice is read, so content is never drawn in the wrong theme. */
     val uiState: StateFlow<AppearanceUiState?> =
-        combine(repository.themeMode, repository.digitStyle, saveFailed, ::AppearanceUiState)
+        combine(repository.themeMode, repository.digitStyle, saveFailed, repository.soundEffectsEnabled, ::AppearanceUiState)
             .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
-    fun selectTheme(mode: ThemeMode) {
-        viewModelScope.launch {
-            saveFailed.value = try {
-                repository.setThemeMode(mode)
-                false
-            } catch (_: IOException) {
-                true
-            }
-        }
-    }
+    fun selectTheme(mode: ThemeMode) = savePreference { repository.setThemeMode(mode) }
 
-    fun selectDigitStyle(style: DigitStyle) {
+    fun selectDigitStyle(style: DigitStyle) = savePreference { repository.setDigitStyle(style) }
+
+    fun setSoundEffectsEnabled(enabled: Boolean) = savePreference { repository.setSoundEffectsEnabled(enabled) }
+
+    private fun savePreference(write: suspend () -> Unit) {
         viewModelScope.launch {
             saveFailed.value = try {
-                repository.setDigitStyle(style)
+                write()
                 false
             } catch (_: IOException) {
                 true

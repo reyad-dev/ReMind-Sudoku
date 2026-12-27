@@ -7,6 +7,7 @@
     <string name="settings_title">Settings</string>
     <string name="settings_appearance">Appearance</string>
     <string name="settings_digits">Digits</string>
+    <string name="settings_sound_effects">Sudoku sound effects</string>
     <string name="digits_western">Western (1 2 3)</string>
     <string name="digits_eastern_arabic">Arabic-Indic (\u200E١\u200E \u200E٢\u200E \u200E٣\u200E)</string>
     <string name="settings_save_error">Your choice could not be saved. Try again.</string>

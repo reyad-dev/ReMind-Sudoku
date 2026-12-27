@@ -5,6 +5,8 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isOff
+import androidx.compose.ui.test.isOn
 import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -73,6 +75,33 @@ class AppShellTest {
         } finally {
             selectOption(R.string.digits_western)
             awaitSelected(R.string.digits_western)
+        }
+    }
+
+    @Test
+    fun soundChoiceSurvivesActivityRecreation() {
+        tab(R.string.nav_settings).performClick()
+        val soundSwitch = hasRole(Role.Switch) and hasText(text(R.string.settings_sound_effects))
+        val control = compose.onNode(soundSwitch)
+        val wasEnabled = compose.onAllNodes(soundSwitch and isOn()).fetchSemanticsNodes().isNotEmpty()
+        val changed = soundSwitch and if (wasEnabled) isOff() else isOn()
+        val original = soundSwitch and if (wasEnabled) isOn() else isOff()
+        fun await(matcher: SemanticsMatcher) {
+            compose.waitUntil(timeoutMillis = 5_000) {
+                compose.onAllNodes(matcher).fetchSemanticsNodes().size == 1
+            }
+        }
+        try {
+            control.performScrollTo().performClick()
+            await(changed)
+            compose.activityRule.scenario.recreate()
+            await(changed)
+            control.performScrollTo().assertIsDisplayed()
+        } finally {
+            if (compose.onAllNodes(changed).fetchSemanticsNodes().isNotEmpty()) {
+                control.performScrollTo().performClick()
+                await(original)
+            }
         }
     }
 

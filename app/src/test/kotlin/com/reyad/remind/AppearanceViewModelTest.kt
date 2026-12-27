@@ -20,6 +20,7 @@ class AppearanceViewModelTest {
     private class FakeRepository : AppearanceRepository {
         override val themeMode = MutableStateFlow(ThemeMode.DEFAULT)
         override val digitStyle = MutableStateFlow(DigitStyle.DEFAULT)
+        override val soundEffectsEnabled = MutableStateFlow(false)
         var failing = false
 
         override suspend fun setThemeMode(mode: ThemeMode) {
@@ -30,6 +31,11 @@ class AppearanceViewModelTest {
         override suspend fun setDigitStyle(style: DigitStyle) {
             if (failing) throw IOException("disk full")
             digitStyle.value = style
+        }
+
+        override suspend fun setSoundEffectsEnabled(enabled: Boolean) {
+            if (failing) throw IOException("disk full")
+            soundEffectsEnabled.value = enabled
         }
     }
 
@@ -82,5 +88,23 @@ class AppearanceViewModelTest {
             AppearanceUiState(ThemeMode.LIGHT, DigitStyle.EASTERN_ARABIC, saveFailed = false),
             viewModel.uiState.value,
         )
+    }
+
+    @Test
+    fun `sound starts off and failed writes keep the previous choice`() {
+        val viewModel = AppearanceViewModel(repository)
+        assertEquals(false, viewModel.uiState.value?.soundEffectsEnabled)
+        viewModel.setSoundEffectsEnabled(true)
+        assertEquals(true, viewModel.uiState.value?.soundEffectsEnabled)
+
+        repository.failing = true
+        viewModel.setSoundEffectsEnabled(false)
+        assertEquals(true, viewModel.uiState.value?.soundEffectsEnabled)
+        assertEquals(true, viewModel.uiState.value?.saveFailed)
+
+        repository.failing = false
+        viewModel.setSoundEffectsEnabled(false)
+        assertEquals(false, viewModel.uiState.value?.soundEffectsEnabled)
+        assertEquals(false, viewModel.uiState.value?.saveFailed)
     }
 }
